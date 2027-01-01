@@ -7,7 +7,7 @@
  * once that changes. The host asks for each turn (autoTurn in engine.ts, autoGo in area-do.ts) while
  * the player is connected and not already on their way.
  */
-import { headingOf, routeNow, type RouteStep } from "./bookmarks";
+import { changingCourse, headingOf, navigationFrom, routeNow, type RouteStep } from "./bookmarks";
 import { barrierOn, mayPass } from "./building";
 import { can } from "./capabilities";
 import { blockedExits, canAct, carriedBy, inFight, stepEnergy, travelBlock } from "./commands";
@@ -51,7 +51,8 @@ export const autoOn = (me: Entity | undefined): boolean => !!autoOf(me)?.on;
 export function startAuto(s: AreaState, me: Entity): void {
   const area = headingOf(me)?.area;
   if (!area) return;
-  const left = s.area.journeyStop ? autoOf(me)?.left : routeNow(s, me, area)?.length;
+  const route = s.area.journeyStop ? undefined : routeNow(s, me, area, navigationFrom(s, me));
+  const left = s.area.journeyStop ? autoOf(me)?.left : route && route.length + (changingCourse(s, me) ? 1 : 0);
   me.attrs!.auto = { area, on: true, wait: s.config.trips.auto.startMs, hp: me.stats?.hp, ...(left ? { left } : {}) } satisfies Auto;
   s.touch(me);
 }
@@ -74,7 +75,7 @@ export function pauseForTrouble(s: AreaState, now: number): Out {
 
 export function autoView(s: AreaState, me: Entity, now: number): AutoView | undefined {
   const a = autoOf(me);
-  if (!a || a.area === s.area.id) return undefined;
+  if (!a || a.area === s.area.id && !changingCourse(s, me)) return undefined;
   const restMs = a.on && a.restTo !== undefined && me.conditions?.resting ? restLeft(s, me, a.restTo, now) : undefined;
   const note = restMs ? restMs < 60_000 ? "resting a moment" : `resting, about ${Math.round(restMs / 60_000)} min` : a.left ? `${a.left} move${a.left === 1 ? "" : "s"} to go` : "on your way";
   return { to: headingOf(me)!.label, on: a.on, note };

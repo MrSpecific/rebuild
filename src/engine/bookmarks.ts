@@ -23,6 +23,8 @@ import { isGone } from "./ruins";
 import { floodShut } from "./ground";
 import { around, t as mk } from "./markup";
 import { AreaState, Out } from "./state";
+import { ownTrip, returning, staysPut, tripOf } from "./trips";
+import type { Auto } from "./auto-travel";
 import type { AreaDef, Direction, Entity, Exit } from "./types";
 
 export interface Bookmark {
@@ -65,6 +67,17 @@ export function headingOf(me: Entity | undefined): Heading | undefined {
   return me?.attrs?.heading as Heading | undefined;
 }
 
+/** Route changes start at the end of the leg already in progress, never back at its departure. */
+export function navigationFrom(s: AreaState, me: Entity): string {
+  const trip = tripOf(s, me);
+  return trip?.destination && !staysPut(trip) && trip.goal.kind !== "flee" ? returning(trip) ? trip.area : trip.destination : s.area.id;
+}
+
+export function changingCourse(s: AreaState, me: Entity): boolean {
+  const trip = tripOf(s, me);
+  return !!trip?.destination && !staysPut(trip) && trip.goal.kind !== "flee";
+}
+
 /**
  * The next step toward the heading, for the host to show after an arrival. Clears the heading
  * when you're there. Undefined when there's no heading.
@@ -72,6 +85,10 @@ export function headingOf(me: Entity | undefined): Heading | undefined {
 export function headingHint(s: AreaState, me: Entity): string | undefined {
   const h = headingOf(me);
   if (!h) return undefined;
+  if (changingCourse(s, me)) {
+    const from = navigationFrom(s, me), next = lookupArea(from)?.name ?? "the next stop";
+    return mk("sys", from === h.area ? `You'll reach ${h.label} at the end of this leg.` : `Continue to ${next}, then follow the route to ${h.label}.`);
+  }
   if (h.area === s.area.id) {
     delete me.attrs!.heading;
     delete me.attrs!.auto;
@@ -196,8 +213,8 @@ export function findRoute(from: string, to: string, known: Set<string> = new Set
 }
 
 /** The way there from here as things stand: round a flood if there's a way round, else the usual way, to wait at the water. */
-export function routeNow(s: AreaState, me: Entity, to: string): RouteStep[] | undefined {
-  return findRoute(s.area.id, to, knownHidden(me), (x) => tideShut(s, x) || floodShut(s, x) || isGone(s.worldFlags, x.to)) ?? findRoute(s.area.id, to, knownHidden(me), (x) => isGone(s.worldFlags, x.to));
+export function routeNow(s: AreaState, me: Entity, to: string, from = s.area.id): RouteStep[] | undefined {
+  return findRoute(from, to, knownHidden(me), (x) => tideShut(s, x) || floodShut(s, x) || isGone(s.worldFlags, x.to)) ?? findRoute(from, to, knownHidden(me), (x) => isGone(s.worldFlags, x.to));
 }
 
 /** Hidden exits this player has found (search reveals them per player). */
@@ -298,6 +315,7 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
   };
 
   const goto: Handler = (s, me, args, ctx) => {
+    if (changingCourse(s, me)) return travel(s, me, args, ctx, "navigate");
     if (!args.trim()) return say(list(me), me);
     const b = findPlace(me, args);
     if (!b) return say(`You don't know anywhere called "${args.trim()}".`, me);
@@ -327,23 +345,34 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     }
     if (/^(stop|off|cancel|none|clear)$/i.test(a)) {
       if (me.attrs?.heading) { delete me.attrs.heading; delete me.attrs.auto; s.touch(me); }
-      return say("You stop following a route.", me);
+      return say(`You stop following a route.${changingCourse(s, me) ? " You finish the current leg; use 'stop' to pause the journey itself." : ""}`, me);
     }
+    if (s.area.journeyStop) return say("Resume your paused journey before changing destination.", me);
+    const underway = changingCourse(s, me);
+    if (underway && ownTrip(s, me) !== tripOf(s, me)) return say("Ask whoever is leading or driving this journey to change destination.", me);
     const b = findPlace(me, a);
     const room = b ? lookupArea(b.area) : lookupArea(a);
     if (!room) return say(`You don't know anywhere called "${a}".`, me);
-    if (room.id === s.area.id) return say(`You're at ${room.name} now.`, me);
-    const r = routeNow(s, me, room.id);
-    if (!r?.length) return say(`You don't know a way from here to ${room.name}.`, me);
+    if (!underway && room.id === s.area.id) return say(`You're at ${room.name} now.`, me);
+    const from = navigationFrom(s, me), r = routeNow(s, me, room.id, from);
+    if (!r || !underway && !r.length) return say(`You don't know a way from ${underway ? lookupArea(from)?.name ?? "the next stop" : "here"} to ${room.name}.`, me);
+    const auto = me.attrs?.auto as Auto | undefined;
+    const keepAuto = auto && auto.area === headingOf(me)?.area;
     (me.attrs ??= {}).heading = { area: room.id, label: b?.label ?? room.name } satisfies Heading;
-    delete me.attrs.auto;
+    if (keepAuto) me.attrs.auto = { area: room.id, on: auto.on, hp: me.stats?.hp, wait: s.config.trips.auto.startMs, left: r.length + (underway ? 1 : 0) } satisfies Auto;
+    else delete me.attrs.auto;
     s.touch(me);
+    if (underway) return say(`Destination changed to ${mk("item", room.name)}. ${headingHint(s, me)}${keepAuto && auto.on ? " Automatic travel stays on." : ""}`, me);
     return say(`Heading for ${mk("item", room.name)}: ${describeRoute(r)}`, me);
   };
 
   /** 'go to <bookmark>' when no exit here matches: walk toward the bookmark. */
   const go: Handler = (s, me, args, ctx, verb) => {
     const want = args.trim().replace(/^(to|towards?|back to)\s+/i, "");
+    if (changingCourse(s, me) && /^(?:to|towards?)\s+/i.test(args.trim())) {
+      const exit = resolveExit(s, me, args, verb);
+      return travel(s, me, typeof exit === "string" ? want : exit.to, ctx, "navigate");
+    }
     if (want && typeof resolveExit(s, me, args, verb) === "string" && findPlace(me, want)) return goto(s, me, want, ctx, "goto");
     return move(s, me, args, ctx, verb);
   };

@@ -56,7 +56,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "bookmarks / marks", does: "your bookmarks, and how far each one is" },
       { usage: "route / directions / way / path <place>", does: "the way to a bookmark, or anywhere you've been: steps, hours, fares" },
       { usage: "goto / headto <place>", does: "take the next step toward a bookmark or anywhere you've been ('go to camp square' works too); keep typing it to keep walking" },
-      { usage: "navigate / nav / heading <place>", does: "set a destination: the next step is shown every time you arrive and marked on its button, and friends or party following you see it too ('navigate stop' to stop; pick 'Navigate here' on the map)" },
+      { usage: "navigate / nav / heading <place>", does: "set or change destination, including while travelling: finish the current leg, then follow the new route. Auto travel stays in its current mode. Pick 'Change destination' on the map; 'navigate stop' clears the route without cancelling the leg" },
       { usage: "auto / autotravel <place>", does: "travel there without choosing each step, eating, drinking and resting as you need to ('auto' alone sets off for your destination)" },
       { usage: "pause / resume", does: "stop on the way to look around, and go on again from wherever you are" },
       { usage: "unbookmark / unmark / forget <bookmark>", does: "forget a bookmark" },

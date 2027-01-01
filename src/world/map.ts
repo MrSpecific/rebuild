@@ -12,7 +12,7 @@
 import { goWords, withForks } from "../engine/forks";
 import { heardOf } from "../engine/hearsay";
 import { mapIntel, type MapIntel } from "../engine/territory";
-import { bookmarkedAreas, passedRooms } from "../engine/bookmarks";
+import { bookmarkedAreas, headingOf, passedRooms } from "../engine/bookmarks";
 import { destinationOf } from "../engine/guide";
 import { ownTrip, returning, staysPut, tripOf, tripFraction } from "../engine/trips";
 import { forkAhead, restOf, turnBackProblem } from "../engine/journeys";
@@ -194,6 +194,9 @@ export interface TravelView {
   destination: TravelView["origin"];
   from: number; to: number; returnFrom?: number; fraction: number; totalMs: number; remainingMs: number;
   paused: boolean; returning: boolean; canTurnBack: boolean;
+  /** Final route target, distinct from the current leg's endpoint. */
+  heading?: { id: string; name: string };
+  canChangeDestination?: boolean;
   /** The next fork they could turn off at, and whether they're already going to. */
   fork?: { name: string; sign: string; inMs: number }; turning?: string;
 }
@@ -213,6 +216,8 @@ export function travelView(w: World, s: AreaState, p: Entity, realNow: number): 
     fraction: tripFraction(trip, rest ? trip.until - rest.remaining : realNow),
     totalMs: trip.total, remainingMs: rest ? rest.remaining : Math.max(0, trip.until - realNow),
     paused: !!rest, returning: returning(trip), canTurnBack: !turnBackProblem(s, p, realNow),
+    canChangeDestination: !rest && ownTrip(s, p) === trip,
+    ...(headingOf(p) ? { heading: { id: headingOf(p)!.area, name: headingOf(p)!.label } } : {}),
     ...(fork ? { fork: { name: fork.name, sign: fork.sign, inMs: fork.inMs } } : {}),
     ...(!rest && trip.goal.kind === "way" && trip.goal.fork && ownTrip(s, p) === trip && trip.leg ? { turning: s.neighbourNames[trip.goal.fork] ?? "the fork" } : {}) };
 }

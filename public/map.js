@@ -207,7 +207,7 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
   const $ = (s) => root.querySelector(s);
   const canvas = $("canvas"), ctx = canvas.getContext("2d"), card = $(".map-card"), listing = $(".map-list"), find = $(".map-find input"), regionSel = $(".map-region");
   const syncBottom = () => { $(".map-bottom").hidden = $(".map-navigation").hidden && $(".map-travel").hidden; };
-  const navigation = mountMapNavigation($(".map-navigation"), run, ({ canSend }) => { $('[data-do="back"]').disabled = !canSend; syncBottom(); });
+  const navigation = mountMapNavigation($(".map-navigation"), run, ({ canSend }) => { $('[data-do="back"]').disabled = !canSend; syncBottom(); }, () => actions.list());
   new ResizeObserver(() => root.style.setProperty("--map-bottom-height", `${$(".map-bottom").offsetHeight}px`)).observe($(".map-bottom"));
 
   let view, W = 0, H = 0;
@@ -710,8 +710,12 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     about.append(line("what", view.zones[n.zone]));
     if (n.intel) about.append(line("intel", intelText(n.intel)));
     const here = !travelling && n.id === view.current;
-    if (n.step && n.steps === 1) acts.append(button(`Go ${n.step}`, () => { closeCard(); beforeMove(); run(n.step); }, "main"));
-    if (view.current && !here && n.steps !== 1) acts.append(button(`Travel there${n.steps ? ` · ${moves(n)}` : ""}`, () => { closeCard(); beforeMove(); run(`auto ${n.room}`, `travel to ${n.name}`); }, "main"),
+    if (travelling && !travelling.paused) {
+      const change = button("Change destination", () => { closeCard(); listing.hidden = true; navigation.send(`navigate to ${n.room}`); }, "main");
+      change.disabled = travelling.canChangeDestination === false;
+      acts.append(change);
+    } else if (n.step && n.steps === 1) acts.append(button(`Go ${n.step}`, () => { closeCard(); beforeMove(); run(n.step); }, "main"));
+    if (!travelling && view.current && !here && n.steps !== 1) acts.append(button(`Travel there${n.steps ? ` · ${moves(n)}` : ""}`, () => { closeCard(); beforeMove(); run(`auto ${n.room}`, `travel to ${n.name}`); }, "main"),
       button("Head there", () => { closeCard(); beforeMove(); run(`navigate to ${n.room}`); }));
     acts.append(button(n.bookmark ? "Rename" : "Bookmark", () => {
       const label = prompt("Name this place:", n.bookmark || n.name);
@@ -727,7 +731,10 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
       const show = button("", () => { closeCard(); ask({ type: "map", region: g.region }); });
       show.textContent = `View ${g.regionName}`;
       buttons.append(show);
-      if (g.step) buttons.append(button(`Go ${g.step}`, () => { closeCard(); beforeMove(); run(g.step); }, "main"));
+      if (travelling && !travelling.paused) {
+        const change = button("Head to crossing", () => { closeCard(); navigation.send(`navigate to ${g.via}`); });
+        change.disabled = travelling.canChangeDestination === false; buttons.append(change);
+      } else if (g.step && !travelling) buttons.append(button(`Go ${g.step}`, () => { closeCard(); beforeMove(); run(g.step); }, "main"));
       else if (view.current) buttons.append(button("Head to crossing", () => { closeCard(); beforeMove(); run(`navigate to ${g.via}`); }));
       connections.append(buttons);
     }
@@ -747,10 +754,10 @@ export function mountMap(root, { run, ask, others = () => [], beforeMove = () =>
     if (c.how === "heard") about.append(line("how", `${c.by ? c.by.replace(/^./, (x) => x.toUpperCase()) : "Someone"} told you about it.`));
     if (c.how === "seen") about.append(line("how", c.by ? `Seen from ${c.by.replace(/^(The|An?) /, (x) => x.toLowerCase())}.` : "Seen from a height."));
     if (c.desc) about.append(line("desc", c.desc));
-    if (c.rooms && c.id !== view.current) {
+    if (c.rooms && (c.id !== view.current || travelling)) {
       const rooms = document.createElement("div");
       rooms.className = "map-rooms";
-      for (const r of c.rooms) rooms.append(button("", () => { closeCard(); beforeMove(); run(`navigate to ${r.id}`); }));
+      for (const r of c.rooms) rooms.append(button("", () => { closeCard(); if (travelling) navigation.send(`navigate to ${r.id}`); else { beforeMove(); run(`navigate to ${r.id}`); } }));
       [...rooms.children].forEach((b, i) => { b.textContent = c.rooms[i].name.replace(`${c.name}, `, "").replace(/^./, (x) => x.toUpperCase()); });
       about.append(rooms);
     }

@@ -40,7 +40,7 @@ import { scatterWildlife, trackWildlife, wildlifeDetails, wildlifeProfile, wildl
 import { lampDetails, switchLamp, refillLamp, setFieldTrap, disarmFieldTrap } from "./portable-gear";
 import { replyToSay } from "./gossip";
 import { placesToTell, shareMap } from "./hearsay";
-import { bookmarkCommands, findPlace, headingOf, lookupArea } from "./bookmarks";
+import { bookmarkCommands, changingCourse, findPlace, headingOf, lookupArea } from "./bookmarks";
 import { wayMarks, type WayMark } from "./guide";
 import { freeCraft } from "./freecraft";
 import { recoveryLeft } from "./switching";
@@ -1143,6 +1143,7 @@ const travel: Handler = (s, me, args, ctx) => {
   const q = args.trim().toLowerCase();
   if (!q) return regions(s, me, "", { now, realNow }, "regions");
   const zone = s.zones.find((z) => z.id === q || z.name.toLowerCase() === q) ?? s.zones.find((z) => z.name.toLowerCase().includes(q));
+  if (changingCourse(s, me)) return COMMANDS.navigate!(s, me, zone?.hub ?? args, ctx, "navigate");
   if (!zone) {
     // Not a region, but maybe somewhere you've been: set off for it on foot.
     const route = autoTravel(s, me, args, { now, realNow }, "auto");
@@ -1840,9 +1841,9 @@ const autoTravel: Handler = (s, me, args, ctx) => {
   let out = new Out();
   if (to) {
     if (s.area.journeyStop) return say("This is a temporary stop. Use 'journey resume' to rejoin your saved route first.", me);
-    const place = findPlace(me, to)?.area ?? to;
+    const was = me.attrs?.heading;
     out = COMMANDS.navigate!(s, me, to, ctx, "navigate");
-    if (place === s.area.id || headingOf(me)?.area !== place) return out;
+    if (me.attrs?.heading === was) return out;
   } else if (!headingOf(me)) return say("Travel where? 'auto <place>', or pick a place on the map.", me);
   else if (autoOn(me)) return say(`You're on your way to ${headingOf(me)!.label}.`, me);
   else if (restOf(me)) return resumeJourney(s, me, realNow);
