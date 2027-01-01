@@ -71,9 +71,10 @@ describe("changing destination during a journey", () => {
   });
 
   it.each(["nav Docks", "heading Docks", "goto Docks", "headto Docks", "go to Docks", "travel to Docks", "auto Docks", "autotravel Docks"])("accepts %s without replacing the current leg", command => {
-    const h = setup(true), trip = h.start(); h.run(command, trip.total / 4);
+    const h = setup(true), trip = h.start(), out = h.run(command, trip.total / 4);
     expect(ownTrip(h.s, h.me)).toBe(trip); expect(headingOf(h.me)?.area).toBe("route-d");
     expect(autoOn(h.me)).toBe(/^auto/.test(command));
+    expect(out.host).toEqual(expect.arrayContaining([{ type: "map", player: "Ana" }, { type: "heading", player: h.me.id }]));
   });
 
   it("does not discard the current plan when a new place is unknown or unreachable", () => {

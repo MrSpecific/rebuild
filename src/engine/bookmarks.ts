@@ -396,6 +396,6 @@ export function bookmarkCommands(move: Handler, resolveExit: (s: AreaState, me: 
     route, directions: route, way: route, path: route,
     goto: going, headto: going,
     navigate: heading, nav: heading, heading,
-    go,
+    go: drawn(go),
   };
 }
