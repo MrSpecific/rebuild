@@ -1,4 +1,5 @@
 import { NoaaTides, TIDE_REFRESH_MS } from "../data/tides";
+import { repairBonesWeight } from "../engine/corpse-weights";
 import { CHARACTER_RECOVERIES } from "./character-recoveries";
 import { recoveredProgress } from "../engine/character-recovery";
 import { rebalanceItemWeight } from "../engine/item-weights";
@@ -186,6 +187,7 @@ export class AreaDO extends DurableObject<Env> {
       const e = JSON.parse(r.data) as Entity;
       s.entities.set(e.id, e);
       if (keepLevel(cfg, e)) s.touch(e);
+      if (repairBonesWeight(e)) s.touch(e);
       if (rebalanceItemWeight(e)) s.touch(e);
       if (rebalanceBeverage(e, QUALITY[e.quality?.tier ?? "common"].scale)) s.touch(e);
       if (repairWaterName(e)) s.touch(e);

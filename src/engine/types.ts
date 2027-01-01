@@ -518,7 +518,7 @@ export interface Equipment {
   gear?: Partial<Record<GearSlot, EntityId>>;
 }
 
-export type GearSlot = "back" | "shoulder" | "waist" | "chest" | "hip" | "head" | "neck" | "torso" | "outer" | "legs" | "feet" | "hands" | "knees" | "elbows" | "wrist" | "shield";
+export type GearSlot = "back" | "shoulder" | "waist" | "chest" | "hip" | "head" | "ears" | "neck" | "torso" | "outer" | "legs" | "feet" | "hands" | "knees" | "elbows" | "wrist" | "shield";
 
 /** Clothing or carrying gear worn in a slot. Only bags also have a container. */
 export interface Wearable {
@@ -844,6 +844,8 @@ export interface Decay {
   /** Corpse decay accumulated at the temperatures experienced; ordinary timers omit it. */
   agedHours?: number;
   agedAt?: number;
+  /** Balanced skeletal mass, recorded once when a body becomes bones (also repairs older saves). */
+  bonesWeight?: number;
 }
 
 export interface Entity {

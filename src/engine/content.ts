@@ -934,7 +934,7 @@ export const LOOT: Record<string, string[]> = {
   medical: ["bandage", "bandage", "rag", "water_bottle"],
   tools: ["rope", "crowbar", "pipe", "knife", "scrap", "paracord", "zippo_lighter"],
   scrap: ["scrap", "scrap", "pipe", "rag"],
-  electronics: ["scrap", "scrap", "filter_cartridge", "radio_battery", "frs_radio", "gmrs_radio", "ham_handheld", "cb_radio"],
+  electronics: ["scrap", "scrap", "filter_cartridge", "radio_battery", "radio_headset", "frs_radio", "gmrs_radio", "ham_handheld", "cb_radio"],
   weapons: ["knife", "pipe", "ammo_9mm", "crowbar", ...AMMO_IDS, ...FIREARM_IDS, "red_dot_sight", "rifle_scope"],
   supplies: ["rope", "rag", "backpack", "canned_soup", "ration_pack", "fishing_line", "lighter", "paracord", "fish_hook"],
   knowledge: ["rag", "scrap"],

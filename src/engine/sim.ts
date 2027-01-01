@@ -1,4 +1,5 @@
 import { weatherMarks } from "./scenes";
+import { repairBonesWeight } from "./corpse-weights";
 import { corpseAgeHours } from "./corpse-weather";
 import { advanceCold, coldInjury, weatherExposure } from "./weather-exposure";
 import { advanceBleeding } from "./bleeding";
@@ -210,6 +211,7 @@ function advanceDecay(state: AreaState, e: Entity, now: number, out: Out): void 
         state.touch(e);
         out.event({ type: "decay", at: now, target: e.id, text: `${stage.name} decays` });
       }
+      if (repairBonesWeight(e)) state.touch(e);
       return;
     }
   }

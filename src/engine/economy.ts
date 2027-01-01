@@ -75,6 +75,7 @@ export const STARTER_STOCK = [
   ...PACK_STARTER_STOCK,
   ...TIMEPIECE_STARTER_STOCK,
   ...HYGIENE_STOCK,
+  "radio_headset",
 ];
 
 /** Cut a starting place's wandering trader down to everyday goods, once; anything unusual they've picked up stays. */
@@ -85,7 +86,7 @@ export function settleWares(s: AreaState, trader: Entity): void {
   const extra = ((attrs.sells as string[] | undefined) ?? []).filter((id) => !usual.has(id));
   attrs.sells = [...new Set([...STARTER_STOCK, ...extra])];
   // The older one-time additions below must not put the rest back.
-  attrs.starterStockV1 = attrs.pantryStockV1 = attrs.refreshmentStockV1 = attrs.fieldStockV1 = attrs.firearmsStockV1 = attrs.expeditionStockV1 = attrs.usefulStockV1 = attrs.preservationStockV1 = true;
+  attrs.starterStockV1 = attrs.pantryStockV1 = attrs.refreshmentStockV1 = attrs.fieldStockV1 = attrs.fieldStockV2 = attrs.firearmsStockV1 = attrs.expeditionStockV1 = attrs.usefulStockV1 = attrs.preservationStockV1 = true;
   s.touch(trader);
 }
 
@@ -120,6 +121,11 @@ export function restock(s: AreaState, trader: Entity, now: number): void {
   if (trader.template === "scavenger" && !attrs.fieldStockV1) {
     attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), ...FIELD_STOCK])];
     attrs.fieldStockV1 = true;
+    s.touch(trader);
+  }
+  if (trader.template === "scavenger" && !attrs.fieldStockV2) {
+    attrs.sells = [...new Set([...((attrs.sells as string[] | undefined) ?? []), "radio_headset"])];
+    attrs.fieldStockV2 = true;
     s.touch(trader);
   }
   if (trader.template === "scavenger" && !attrs.hygieneStockV1) {

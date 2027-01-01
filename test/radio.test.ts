@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { HOUR, withConfig } from "../src/engine/config";
+import { finishTrip } from "../src/engine/commands";
+import { ownTrip } from "../src/engine/trips";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { radioLink, radioRange, receiveRadio, RADIO_COOLDOWN_MS } from "../src/engine/radio";
 import { TEMPLATES } from "../src/engine/content";
 import { applyQuality } from "../src/engine/quality";
 import { AreaState } from "../src/engine/state";
-import { beginConcealment } from "../src/engine/stealth";
+import { beginConcealment, canSee } from "../src/engine/stealth";
 import { plain } from "../src/engine/markup";
 import type { AreaDef, Entity, Outcome, RadioTransmission } from "../src/engine/types";
 
@@ -29,6 +31,104 @@ function transmission(out: Outcome): RadioTransmission {
   if (request?.type !== "radio") throw new Error("No radio transmission");
   return request.transmission;
 }
+
+describe("incoming radio calls while sneaking", () => {
+  function listening() {
+    const h = setup(), radio = h.s.give(h.me, "frs_radio", NOW);
+    radio.radio!.on = true;
+    const tx: RadioTransmission = { sender: "p:remote", from: "Nora", origin: "remote", band: "personal", channel: 1, text: "The road is clear", rangeKm: 10 };
+    const sneak = (steady = true) => beginConcealment(h.s, h.me, "sneaking", NOW, steady);
+    const hear = (km = 0) => receiveRadio(h.s, tx, area("remote"), km);
+    return { ...h, radio, tx, sneak, hear };
+  }
+
+  it.each(["p:remote", "npc:operator"])("a call from %s reveals the listener and reports the reason once", sender => {
+    const { s, me, player, tx, sneak, hear, run } = listening(), observer = player("Bo");
+    tx.sender = sender;
+    tx.npc = sender.startsWith("npc:");
+    s.give(me, "gmrs_radio", NOW).radio!.on = true;
+    sneak(); me.attrs!.stalking = "a deer"; s.dirty.clear();
+    expect(canSee(s, observer, me, NOW)).toBe(false);
+    const out = hear();
+    expect(text(out, me)).toContain("The road is clear");
+    expect(text(out, me).match(/no longer sneaking/g)).toHaveLength(1);
+    expect(me.concealment).toBeUndefined(); expect(me.attrs!.stalking).toBeUndefined();
+    expect(canSee(s, observer, me, NOW)).toBe(true); expect(s.dirty.has(me.id)).toBe(true);
+    expect(me.attrs!.sneakEnded).toBeUndefined();
+    expect(text(hear(), me)).not.toContain("no longer sneaking");
+    expect(text(run("look"), me)).not.toContain("no longer sneaking");
+  });
+
+  it("also breaks a single quiet move on a scratchy incoming signal", () => {
+    const { me, sneak, hear } = listening(); sneak(false);
+    const out = hear(7);
+    expect(text(out, me)).toContain("broken by static");
+    expect(text(out, me)).toContain("no longer sneaking");
+    expect(me.concealment).toBeUndefined();
+  });
+
+  it("keeps reception private only while the headset is actually worn, alongside headgear", () => {
+    const { s, me, run, sneak, hear } = listening();
+    const headset = s.give(me, "radio_headset", NOW), hat = s.give(me, "wool_beanie", NOW);
+    run("wear beanie"); run("wear headset");
+    expect(me.equipment!.gear).toMatchObject({ head: hat.id, ears: headset.id });
+    sneak(); const before = structuredClone(me.concealment);
+    const out = hear();
+    expect(text(out, me)).toContain("The road is clear");
+    expect(text(out, me)).not.toContain("no longer sneaking");
+    expect(me.concealment).toEqual(before);
+    run("remove headset"); sneak();
+    expect(text(hear(), me)).toContain("no longer sneaking");
+  });
+
+  it.each(["carried", "packed", "dropped", "wrong slot"])("a %s headset does not silence the radio", placement => {
+    const { s, me, sneak, hear } = listening(), headset = s.give(me, "radio_headset", NOW);
+    if (placement !== "carried") me.equipment = { gear: { [placement === "wrong slot" ? "head" : "ears"]: headset.id } };
+    if (placement === "packed") headset.loc = { in: s.give(me, "backpack", NOW).id };
+    if (placement === "dropped") headset.loc = { area: s.area.id };
+    sneak(); expect(text(hear(), me)).toContain("no longer sneaking");
+    expect(me.concealment).toBeUndefined();
+  });
+
+  it.each(["off", "flat", "other channel", "other band", "packed radio", "out of range", "own call"])("does not interrupt sneaking for %s", reason => {
+    const { s, me, radio, tx, sneak, hear } = listening();
+    if (reason === "off") radio.radio!.on = false;
+    if (reason === "flat") radio.radio!.charge = 0;
+    if (reason === "other channel") radio.radio!.channel = 2;
+    if (reason === "other band") radio.radio!.band = "cb";
+    if (reason === "packed radio") radio.loc = { in: s.give(me, "backpack", NOW).id };
+    if (reason === "own call") tx.sender = me.id;
+    sneak(); const before = structuredClone(me.concealment);
+    expect(text(hear(reason === "out of range" ? 100 : 0), me)).toBe("");
+    expect(me.concealment).toEqual(before);
+  });
+
+  it("hears a radio in worn carrying gear, and transmitting still reveals a headset wearer", () => {
+    const { s, me, radio, run, sneak, hear } = listening(), bag = s.give(me, "backpack", NOW);
+    run("wear backpack"); radio.loc = { in: bag.id };
+    sneak(); expect(text(hear(), me)).toContain("no longer sneaking");
+    s.give(me, "radio_headset", NOW); run("wear headset"); sneak();
+    const out = run("radio say Coming through");
+    expect(transmission(out).text).toBe("Coming through");
+    expect(me.concealment).toBeUndefined();
+  });
+
+  it.each([false, true])("preserves travel progress and respects the headset during a quiet approach (headset: %s)", headset => {
+    const { s, me, run, hear } = listening();
+    s.area.exits = [{ dir: "north", to: "next", kind: "road", overland: { hours: 1 } }];
+    if (headset) { s.give(me, "radio_headset", NOW); run("wear headset"); }
+    handle(s, me.id, "sneak north", { now: NOW, realNow: NOW, trips: "start" });
+    const trip = ownTrip(s, me)!;
+    expect(trip).toBeDefined(); const until = trip.until;
+    hear();
+    expect(ownTrip(s, me)).toBe(trip);
+    expect(trip.until).toBe(until);
+    expect(trip.goal).toMatchObject({ verb: headset ? "sneak" : "go" });
+    const arrival = finishTrip(s, me, NOW, until);
+    expect(arrival.transfers).toContainEqual(expect.objectContaining({ entity: me.id, to: "next" }));
+    expect(!!me.concealment).toBe(headset);
+  });
+});
 
 describe("radio operation", () => {
   it("describes real switch and tuning changes without making an unpowered speaker sound", () => {

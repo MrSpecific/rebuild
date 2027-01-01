@@ -72,4 +72,16 @@ describe("field gear", () => {
     expect(pickerTargets(s, me, NOW).radios.some(o => o.fill.includes("walkie"))).toBe(true);
     expect(text("help radio")).toContain("radio");
   });
+
+  it.each([false, true])("adds headsets to older shops without refilling depleted stock (starter: %s)", starter => {
+    const { s } = setup(); s.area.starter = starter;
+    const trader = s.spawn("scavenger", { area: s.area.id }, NOW);
+    restock(s, trader, NOW);
+    trader.attrs!.sells = (trader.attrs!.sells as string[]).filter(id => id !== "radio_headset");
+    trader.attrs!.fieldStockV1 = true; delete trader.attrs!.fieldStockV2;
+    trader.attrs!.stock = { frs_radio: 0 }; trader.attrs!.stockAt = NOW;
+    restock(s, trader, NOW); restock(s, trader, NOW);
+    expect((trader.attrs!.sells as string[]).filter(id => id === "radio_headset")).toHaveLength(1);
+    expect(trader.attrs!.stock).toEqual({ frs_radio: 0 });
+  });
 });

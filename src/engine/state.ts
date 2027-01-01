@@ -1,4 +1,5 @@
 import { keepLevel } from "./progression";
+import { repairBonesWeight } from "./corpse-weights";
 import { ensurePersona } from "./npc-personalities";
 import { withLocalOpportunities, type LocalOpportunityBook } from "./local-opportunities";
 import { ensureNpcIdentity } from "./npc-identities";
@@ -293,6 +294,7 @@ export class AreaState {
   }
 
   add(e: Entity): Entity {
+    repairBonesWeight(e);
     ensureNpcIdentity(e, e.template ? TEMPLATES[e.template] : undefined);
     ensureBackstory(e);
     ensurePersona(e);

@@ -1,4 +1,6 @@
 import { tideLine } from "./tides";
+import { wornGear } from "./carry";
+import { ownTrip } from "./trips";
 import { forecastLine, weatherTexture } from "./weather-details";
 /** A playable radio prototype: shared channels, charge and deterministic endpoint signal loss. */
 import { groundWords } from "./ground";
@@ -7,7 +9,7 @@ import { placesToTell, toldFromAfar } from "./hearsay";
 import { showMenu } from "./menus";
 import { varyLine } from "./narration";
 import { AreaState, Out, isAlive, isAwake } from "./state";
-import { reveal } from "./stealth";
+import { concealed, reveal, stopSneaking } from "./stealth";
 import { queueRadioReply } from "./radio-encounters";
 import { decodedRadioText, type RadioScan, type RadioReceipt } from "./radio-signals";
 import { learnReport, TERRITORY } from "./territory";
@@ -65,6 +67,12 @@ export function receiveRadio(s: AreaState, tx: RadioTransmission, origin: AreaDe
     if (listener.id === tx.sender || !isAlive(listener) || !isAwake(listener, s.now) || listener.conditions?.resting === "sleep") continue;
     if (!radiosHeld(s, listener).some(e => e.radio!.on && e.radio!.charge > 0 && e.radio!.band === tx.band && e.radio!.channel === tx.channel)) continue;
     out.to(listener.id, `[${RADIO_BANDS[tx.band]} ${tx.channel}${link.quality === "scratchy" ? ", broken by static" : ""}] ${tx.from}: "${text}"`);
+    const moving = ownTrip(s, listener)?.goal;
+    if ((listener.concealment?.mode === "sneaking" && concealed(s, listener, s.now) || moving?.kind === "way" && moving.verb === "sneak")
+      && !wornGear(s, listener).some(e => e.attrs?.radioHeadset && e.wearable && listener.equipment?.gear?.[e.wearable.slot] === e.id)) {
+      stopSneaking(s, listener);
+      out.to(listener.id, "Your radio crackles aloud, giving you away. You're no longer sneaking.");
+    }
     const inbox = (listener.attrs?.radioInbox as RadioReceipt[] | undefined) ?? [];
     (listener.attrs ??= {}).radioInbox = [{ band: tx.band, channel: tx.channel, from: tx.from, text, at: Date.now(), quality: link.quality, strength: Math.round(link.strength * 100) }, ...inbox].slice(0, 8);
     s.touch(listener);

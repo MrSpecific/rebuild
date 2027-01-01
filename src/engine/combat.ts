@@ -1,4 +1,5 @@
 import { witnessesOf } from "./witnesses";
+import { BONES_NAME } from "./corpse-weights";
 import { staysPut, tripOf, onJourney } from "./trips";
 import { company, downedChoices } from "./rescue";
 import { pronoun } from "./pronouns";
@@ -669,7 +670,7 @@ export function makeCorpse(state: AreaState, dead: Entity, now: number): Entity 
       stages: [
         { name: `the ${body} of ${who}`, desc: animal ? `The carcass of ${who}, still fresh. 'skin' or 'butcher' it.` : `The body of ${who}, still fresh.`, hours: d.corpseFreshHours },
         { name: `the rotting ${body} of ${who}`, desc: `What's left of ${base} is bloated and buzzing with flies.`, hours: d.corpseRottingHours },
-        { name: `a pile of bones`, desc: `Picked-clean bones. Once, ${who}.`, hours: d.corpseBonesHours },
+        { name: BONES_NAME, desc: `Picked-clean bones. Once, ${who}.`, hours: d.corpseBonesHours },
       ],
     },
     attrs: {

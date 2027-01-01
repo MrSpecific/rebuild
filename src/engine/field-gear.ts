@@ -52,6 +52,11 @@ export const FIELD_GEAR: Record<string, Template> = {
     desc: "Salvaged battery packs with adapter leads. 'radio battery' replaces the selected set's battery.",
     item: { weight: 0.25, value: 12, qty: 1 }, attrs: { tags: ["power"] },
   },
+  radio_headset: {
+    kind: "item", name: "a wired radio headset", keywords: ["headset", "radio headset", "earpiece"],
+    desc: "A single earpiece and a small microphone with adapter leads. Wear it to hear incoming radio calls privately without breaking your sneak. Speaking into it can still give you away.",
+    item: { weight: 0.15, value: 25 }, wearable: { slot: "ears", carry: 0 }, attrs: { radioHeadset: true },
+  },
   frs_radio: radio("a yellow FRS walkie-talkie", ["frs", "walkie", "walkie-talkie", "radio"], "A simple short-range handheld. Shares personal channels with GMRS sets. Select it with 'radio frs'.", "personal", 22, 0.5, 3, 0.25, 25),
   gmrs_radio: radio("a rugged GMRS handheld radio", ["gmrs", "handheld", "radio"], "A sturdier personal-channel set with a stronger transmitter. Extra power costs battery charge.", "personal", 22, 5, 3, 0.45, 60),
   ham_handheld: radio("a VHF ham handheld radio", ["ham handheld", "vhf", "ham", "radio"], "An amateur VHF set with stored channel presets. High ground helps; hills and buildings obstruct signals.", "amateur_vhf", 16, 5, 4, 0.5, 85),

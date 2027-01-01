@@ -10,7 +10,7 @@ import { averageRoll, QUALITY, qualityRank } from "./quality";
 import type { Entity, GearSlot } from "./types";
 import { conditionWord } from "./upkeep";
 
-const SLOTS: GearSlot[] = ["head", "neck", "outer", "torso", "chest", "back", "shoulder", "waist", "hip", "hands", "wrist", "shield", "elbows", "legs", "knees", "feet"];
+const SLOTS: GearSlot[] = ["head", "ears", "neck", "outer", "torso", "chest", "back", "shoulder", "waist", "hip", "hands", "wrist", "shield", "elbows", "legs", "knees", "feet"];
 const bare = (name: string) => name.replace(/^(a|an|the|some) /i, "").toLowerCase();
 
 /** Gear you'd choose between: a fine knife is worth telling from a plain one. A fine can of beans is beans. */

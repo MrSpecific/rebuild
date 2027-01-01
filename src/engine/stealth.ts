@@ -7,7 +7,7 @@ import { mod } from "./rng";
 import { statusMod } from "./statuses";
 import { capitalize, isAwake, type AreaState, type Out } from "./state";
 import type { Entity } from "./types";
-import { tripOf } from "./trips";
+import { ownTrip, tripOf } from "./trips";
 
 /** Travellers share their route with companions, not with people left at the departure point. */
 function separatedByJourney(s: AreaState, a: Entity, b: Entity): boolean {
@@ -48,6 +48,12 @@ export function noteSneakEnds(s: AreaState, out: Out): void {
 export function stopSneaking(s: AreaState, e: Entity): void {
   reveal(s, e);
   delete e.attrs?.sneakEnded;
+  // A timed quiet approach must not re-enable concealment when the player arrives.
+  const trip = ownTrip(s, e);
+  if (trip?.goal.kind === "way" && trip.goal.verb === "sneak") {
+    trip.goal.verb = "go";
+    s.touch(e);
+  }
 }
 export function stealthReady(s: AreaState, e: Entity, now: number): boolean {
   return e.stealthAttemptAt === undefined || now - e.stealthAttemptAt >= s.config.stealth.retrySeconds * 1000;
