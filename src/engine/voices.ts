@@ -8,6 +8,8 @@
  */
 import { moralsOf } from "./relationships";
 import { profileOf } from "./minds";
+import { TELLINGS } from "./tellings";
+import { WORK_TELLINGS } from "./work-tellings";
 import type { Entity } from "./types";
 
 export type VoiceId = "gruff" | "chatty" | "wary" | "dry" | "kind" | "practical" | "formal" | "hopeful" | "reflective" | "restless";
@@ -56,9 +58,9 @@ export const VOICES: Record<VoiceId, Voice> = {
     repeat: ["Certainly. I can repeat that.", "I don't have anything to add, I'm afraid.", "Of course. I can go through it again."],
     shrug: ["I'm afraid that is outside my experience.", "I cannot give you a reliable answer.", "I would need to check before advising you."],
     notYet: ["I would prefer to keep that private for now.", "Please forgive me. We are not yet well acquainted.", "That is a personal matter. I hope you understand."],
-    named: ["My name is {me}. Pleased to meet you.", "I'm {me}. It's good to meet you.", "You may call me {me}."], nameless: ["I prefer not to give my name.", "I'd prefer to wait until we know each other better.", "I'd rather introduce myself another time."],
+    named: ["My name is {me}. It's nice to meet you.", "I'm {me}. It's good to meet you.", "You can call me {me}."], nameless: ["I prefer not to give my name.", "I'd prefer to wait until we know each other better.", "I'd rather introduce myself another time."],
     back: ["Welcome back, {name}.", "It is good to see you again.", "Hello, {name}. How have you been?"], more: ["Was there another matter?", "Please, go on.", "What would you like to discuss?"],
-    bye: ["A safe journey to you.", "Until we meet again.", "Thank you for the conversation."], thanks: ["You have my sincere thanks.", "That was most considerate.", "I appreciate the time you took."],
+    bye: ["A safe journey to you.", "I hope we can talk again.", "Goodbye. I enjoyed that."], thanks: ["Thank you. I mean that.", "That was very good of you.", "I appreciate the time you took."],
   },
   hopeful: {
     note: "hopeful: notices small improvements, warm and determined, acknowledges trouble without dwelling on it",
@@ -139,7 +141,7 @@ export const VOICES: Record<VoiceId, Voice> = {
     named: ["I'm {me}.", "{me}. Good to meet you.", "Just {me} will do."],
     nameless: ["I'd rather keep that to myself.", "We can leave the introductions for now.", "Maybe once we've talked a little more."],
     back: ["Hello, {name}. Still keeping busy?", "{name}. Got a minute?", "Good to see you, {name}. Any news?"], more: ["Any other business?", "What else did you want to ask?", "Go on. You've got my attention."],
-    bye: ["Stop by again when you've got time.", "All right. Look after yourself.", "Hope the trip is uneventful."], thanks: ["Careful, I might get used to that.", "Thank you. That's a welcome change.", "Thanks. One less thing to grumble about."],
+    bye: ["Stop by again when you've got time.", "All right. Look after yourself.", "I hope nothing happens to you. In a good way."], thanks: ["Careful, I might get used to that.", "Thank you. That's a welcome change.", "Thanks. One less thing to grumble about."],
   },
   kind: {
     note: "kind: gentle and patient, asks after people, plain words",
@@ -151,7 +153,7 @@ export const VOICES: Record<VoiceId, Voice> = {
     named: ["I'm {me}. It's good to meet you.", "My name's {me}.", "You can call me {me}."],
     nameless: ["I'd rather not give my name yet.", "Let's leave names out of it for now.", "We can leave names for later, if you don't mind."],
     back: ["{name}, I'm so glad you're all right.", "Good to see you again.", "Hello, {name}. How are you holding up?"], more: ["What else do you need?", "Is there anything else?", "Was there something else on your mind?"],
-    bye: ["Take care of yourself.", "Be safe.", "I hope you find somewhere comfortable to rest."], thanks: ["Bless you.", "That means more than you know.", "Thank you for thinking of me."],
+    bye: ["Take care of yourself.", "Be safe.", "Get some rest tonight, if you can."], thanks: ["Bless you.", "That means more than you know.", "Thank you for thinking of me."],
   },
 };
 
@@ -249,11 +251,23 @@ export const FIRST_PERSON: Record<string, string> = {
   "strangers who smile too much": "People who act like we're old friends before they know anything about me. It makes me wonder what they want.",
 };
 
+/** Which of the generated histories this is, if it's one of them. */
+function tableKey(text: string): string | undefined {
+  const key = text.trim().replace(/\.$/, "");
+  return [key, key.charAt(0).toLowerCase() + key.slice(1), /^Was (.+) before the Collapse$/i.exec(key)?.[1] ?? ""].find((k) => FIRST_PERSON[k]);
+}
+
+/** Every way somebody might tell this part of their life: one for most people to settle on, the same facts in each. */
+export function tellings(text: string): string[] {
+  const work = WORK_TELLINGS[text.trim()];
+  if (work) return [...work];
+  return [firstPerson(text), ...TELLINGS[tableKey(text) ?? ""] ?? []];
+}
+
 /** Convert old subjectless biography fragments; complete authored sentences keep their speakers. */
 export function firstPerson(text: string): string {
   const key = text.trim().replace(/\.$/, "");
-  const known = FIRST_PERSON[key] ?? FIRST_PERSON[key.charAt(0).toLowerCase() + key.slice(1)]
-    ?? FIRST_PERSON[/^Was (.+) before the Collapse$/i.exec(key)?.[1] ?? ""];
+  const known = FIRST_PERSON[tableKey(text) ?? ""];
   if (known) return known;
   // Authored speech may mention other people. Do not turn their pronouns into the speaker's.
   if (/^(?:I|we|my|our)\b/i.test(key)) return /[.!?]$/.test(key) ? key : `${key}.`;

@@ -1375,6 +1375,17 @@ Generated histories include twenty civilian occupations, ten experiences, twelve
 civilian ambitions, and twelve fears, with first-person versions for each. Saved
 backstories remain intact; new spawns draw from the expanded tables.
 
+**Sounding like people** (src/engine/manner.ts, tellings.ts, work-tellings.ts). The tables hold facts; what's
+said is a telling of the fact, and each has a short one and a long one. `suits()` sends terse people to the short
+half of any list and talkers to the long half, so every pool of lines should have both. Whoever you ask keeps to
+the telling they gave. After a loss, a fear, a hope or an old job you can say something back (`react:`: kind, the
+same happened to me, or harsh), which changes goodwill and goes away if you ask about something else. Some people
+pause before the hard answers (`BEATS`), one stranger in three remarks on a fifth question in a row (`MANY`), and
+`farewell()` says goodbye with what you've just promised, told or look like.
+Writing a line: say what happened or what it's like, not "I'd like" or "I worry about"; one small true detail beats
+a general thought; nobody describes the game (price lists, options, what a service includes); nobody is witty
+every time. Then read whole conversations, not the line.
+
 Players can type instead of picking a number: `hear()` maps plain questions to a meaning
 (`MEANINGS`), an authored reply, or local knowledge. The rest goes to the game master with the last
 few lines, the speaker's voice and their real backstory (secrets only once earned). With other

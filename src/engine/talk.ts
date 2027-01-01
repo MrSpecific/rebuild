@@ -24,6 +24,8 @@ import { fits, moment } from "./scenes";
 import { AreaState } from "./state";
 import { FEAR_TALK, LOSS_TALK, MEMBER_TALK, ORIGIN_TALK, ROLE_TALK, SMALL_TALK, TRADE_TALK, WANT_TALK, type QA } from "./talk-lives";
 import { COOL, CORE_ASKS, FRIENDLY, MOMENTS, NOTICES, OPENERS, type Moment } from "./talk-moments";
+import { suits } from "./manner";
+import { ANSWERS } from "./tellings";
 import type { Entity } from "./types";
 import { knows } from "./word";
 import { isShopkeeper, canTrade } from "./trade-access";
@@ -61,12 +63,13 @@ function heardBy(p: Entity): string[] {
   return ((p.attrs?.heardLines as string | undefined) ?? "").match(/.{3}/g) ?? [];
 }
 
-/** A line this player hasn't heard from anyone, if there is one; otherwise the one heard longest ago. */
+/** A line this player hasn't heard from anyone, if there is one, and the way this person would say it; otherwise the one heard longest ago. */
 export function fresh(s: AreaState, p: Entity, npc: Entity | undefined, options: readonly string[]): string {
   const lines = shuffled([...new Set(options)], npc?.id ?? p.id, (x) => x);
   if (!lines.length) return "";
   const heard = heardBy(p);
-  const pick = lines.reduce((best, x) => (heard.lastIndexOf(code(x)) < heard.lastIndexOf(code(best)) ? x : best));
+  const left = lines.filter((x) => !heard.includes(code(x))), fitting = npc ? suits(npc, lines).filter((x) => left.includes(x)) : left;
+  const pick = fitting[0] ?? left[0] ?? lines.reduce((best, x) => (heard.lastIndexOf(code(x)) < heard.lastIndexOf(code(best)) ? x : best));
   if (pick) {
     (p.attrs ??= {}).heardLines = [...heard.filter((c) => c !== code(pick)), code(pick)].slice(-TALK_POOL.heard).join("");
     s.touch(p);
@@ -105,7 +108,7 @@ export function core(npc: Entity, id: keyof typeof CORE_ASKS, who = ""): string 
     if (id === "loss") return wording(npc, id, ["Is there a day from that work you still remember?", "Any particular memory that stays with you?", "What's a story from those days you don't mind telling?"]);
   }
   // You don't ask somebody's name when you can see you've been told it.
-  const asks = id === "who" && !/^(?:a|an|the|some)\b/i.test(npc.name) ? CORE_ASKS.who.slice(0, 2) : CORE_ASKS[id];
+  const asks = id === "who" && !/^(?:a|an|the|some)\b/i.test(npc.name) ? CORE_ASKS.who.slice(0, 4) : CORE_ASKS[id];
   return wording(npc, id, asks).replace("{who}", who);
 }
 
@@ -158,7 +161,7 @@ export interface Point {
 const of = (id: string, qa: QA, weight: number): Point => ({ intent: `pt:${id}`, text: qa[0], says: qa.slice(1), weight });
 
 function chapter(id: string, table: Record<string, QA[]>, key: string | undefined, weight: number): Point[] {
-  return (key ? table[key] ?? [] : []).map((qa, i) => of(`${id}:${i}`, qa, weight - i));
+  return (key ? table[key] ?? [] : []).map((qa, i) => of(`${id}:${i}`, [...qa, ...ANSWERS[qa[0]] ?? []] as QA, weight - i));
 }
 
 const lower = (x: string | undefined) => (x ? x.charAt(0).toLowerCase() + x.slice(1).replace(/\.$/, "") : undefined);

@@ -20,7 +20,7 @@ export const NPC_BACKGROUNDS: NpcBackground[] = [
   ...WORKING_LIVES,
   {
     id: "sailor", matches: /\b(sailor|seaman|submariner|deckhand|boatswain)\b/,
-    identity: ["I'm part of the crew. Deck work and watches, mostly.", "I'm a sailor. There's always something aboard that needs doing.", "I work aboard. Loading, maintenance, standing watch. Depends on the day."],
+    identity: ["I'm crew. Deck, mostly.", "I work on the boat. There's always something that needs scraping or tying down, and then it's your turn to stand there in the dark."],
     past: ["I learned deck work by doing it alongside people who knew more than me. At first I was forever in someone's way.", "I started aboard doing the jobs nobody else had time for. Took a while before anyone trusted me with a watch.", "I've worked on boats for years. I still check a knot twice when somebody else has to rely on it."],
     history: ["We once spent most of a night shifting supplies out of a leaking compartment. By morning even the dry blankets smelled damp.", "I remember a watch when nothing happened at all. We took turns making tea and trying to keep our socks dry.", "We had a damaged line give way while unloading. Nobody was hurt, but we stopped and checked everything before going on."],
     wants: ["I'd like a message from home. Even an old one, if it said how everyone was doing.", "I'd like a few days when we can catch up on repairs instead of adding to the list.", "I'd like everyone on the next watch to get some proper sleep first."],
@@ -33,7 +33,7 @@ export const NPC_BACKGROUNDS: NpcBackground[] = [
   },
   {
     id: "fisher", matches: /\b(fisher|fisherman|fisherwoman|angler|netter)\b/,
-    identity: ["I fish when conditions allow, and mend gear when they don't.", "Fishing's my work. Some days the mending takes longer.", "I make my living fishing. You learn to come home with less than you hoped."],
+    identity: ["I fish.", "I fish. Or I sit there untangling things and telling people I'm fishing."],
     past: ["I started fishing with borrowed gear. I was more worried about losing it than catching anything.", "I learned from people who'd been fishing for years. Most of the useful advice was about when to pack up.", "I've spent years fishing. I still have days when I come back wondering what I missed."],
     history: ["I once lost a whole day's catch through a split in a basket. I check the bottom before I leave now.", "Someone lent me dry gloves after a miserable morning. I brought them back with a fish, once I finally caught one.", "I spent an afternoon clearing rubbish from a snag. Got my line back, along with three that weren't mine."],
     wants: ["I'd like to replace the worn parts of my gear before they fail.", "I'd like a catch big enough to share without worrying about tomorrow.", "I'd like a dry place to keep the spare line."],
@@ -42,7 +42,7 @@ export const NPC_BACKGROUNDS: NpcBackground[] = [
   },
   {
     id: "medic", matches: /\b(medic|surgeon|doctor|nurse)\b/,
-    identity: ["I help treat injuries and look after people who are sick.", "Medical work. A lot of cleaning, checking supplies, and following up.", "I look after patients. There's usually someone waiting."],
+    identity: ["I look after people when they're hurt.", "I patch people up. They come in saying it's nothing, and I've learned to look at their shoes. You can tell by how they're standing."],
     past: ["I learned early to write things down. Being certain I would remember wasn't enough.", "When I started looking after patients, I had to learn to ask for help sooner.", "I've done medical work for years. There are still cases I need another pair of eyes on."],
     history: ["We once moved everyone into one room to keep them warm. I remember how carefully people made space for each other.", "I spent a night waiting for supplies that arrived just after dawn. I don't think I've ever been so glad to hear a cart.", "Someone came back just to tell me they were doing better. I needed to hear that that day."],
     wants: ["I'd like enough clean supplies that I don't have to count everything twice.", "I'd like reliable help with the ordinary work, especially cleaning.", "I'd like people to come back for the checks they agreed to."],
@@ -51,7 +51,7 @@ export const NPC_BACKGROUNDS: NpcBackground[] = [
   },
   {
     id: "tailor", matches: /\b(tailor|seamstress|clothier|dressmaker)\b/,
-    identity: ["I mend and alter clothes. Bring something over and I can have a look.", "I'm a tailor. Mostly repairs these days.", "I work with clothing. Making worn things fit for another season."],
+    identity: ["I mend clothes.", "I mend clothes. I'm sorry, I'm probably looking at your sleeve. I can't help it."],
     past: ["I started with hems and small repairs. People trusted me with the difficult pieces later.", "I learned to sew by unpicking my mistakes. Slowly, so I didn't damage the cloth.", "I've altered clothes for years. Getting the fit right usually takes longer than the stitching."],
     history: ["I once let a coat out twice for the same child in one season. They were delighted; their parent less so.", "A customer brought back a repair just to show me it had held. I was pleased they remembered.", "I spent a whole afternoon matching scraps for a sleeve. The owner spotted the join immediately, but liked it anyway."],
     wants: ["I'd like a dependable supply of strong thread.", "I'd like a dry table big enough to lay a coat flat.", "I'd like more sound cloth. Some pieces are too worn to hold another seam."],
@@ -60,7 +60,7 @@ export const NPC_BACKGROUNDS: NpcBackground[] = [
   },
   {
     id: "mechanic", matches: /\b(mechanic|repairer|toolsmith|smith|tinkerer)\b/,
-    identity: ["I repair equipment. What have you brought?", "I keep tools and machinery working when I can.", "Repair work, mostly. Some days I spend more time finding the parts."],
+    identity: ["I fix things.", "I fix things. Or I take them apart and find out why I can't, and then you've got a box of parts."],
     past: ["I learned repairs by helping with jobs I couldn't have managed alone.", "I started with hand tools. I still prefer a fault I can see and understand.", "I've repaired equipment for years. I used to be quicker to promise when it would be finished."],
     history: ["I once found that a supposedly broken tool only needed cleaning. The owner was embarrassed; I was relieved.", "We kept a pump running with borrowed parts until the proper replacement arrived. I checked it every morning.", "I lost a small fitting and spent longer finding it than doing the repair. It was in my sleeve."],
     wants: ["I'd like a better stock of everyday fittings.", "I'd like time to finish the repairs already waiting.", "I'd like a dry place where I can leave a job laid out."],
@@ -69,7 +69,7 @@ export const NPC_BACKGROUNDS: NpcBackground[] = [
   },
   {
     id: "cook", matches: /\b(cook|chef|baker)\b/,
-    identity: ["I cook. Knowing how many people are eating is half the job.", "I make meals and try to keep the kitchen in order.", "Kitchen work. There's always washing up waiting."],
+    identity: ["I cook.", "I cook. However many turn up, that's how many I cook for, and nobody ever tells me beforehand."],
     past: ["I learned to cook for more than a few people by getting the quantities wrong and adjusting.", "I started on preparation and washing up. I still notice when those jobs aren't done.", "I've worked around kitchens for years. I like knowing there's a meal nearly ready."],
     history: ["I once made far too much soup. Word got around, and by evening there was none left.", "Someone brought fresh herbs just as I was serving. It made a plain meal feel like we'd planned something special.", "We lost the lid to our biggest pot for a week. Someone had put it under a leaking roof."],
     wants: ["I'd like a reliable count of how many people need feeding.", "I'd like enough fuel to finish a meal without stopping.", "I'd like a few ingredients I haven't used all week."],
@@ -78,7 +78,7 @@ export const NPC_BACKGROUNDS: NpcBackground[] = [
   },
   {
     id: "radio", matches: /\b(radio operator|radio tinker|signal operator|signals)\b/,
-    identity: ["I work with radios. Listening takes up most of the time.", "I look after the sets and keep track of messages.", "Radio work. Repairs, batteries, and trying to make out what people said."],
+    identity: ["I work the radio.", "I look after the radio. It's hours and hours of hiss, and then somebody says hello, and you nearly fall off the chair."],
     past: ["I learned on an old receiver. For a while I was just pleased to hear anything at all.", "I started by keeping a listening log. It helped me tell a regular signal from a lucky reception.", "I've spent years around radio sets. I still keep a pencil beside the receiver."],
     history: ["I once heard a familiar voice after months of silence. We both forgot what we'd meant to say.", "We passed a message through three people before it reached its destination. I kept the acknowledgment.", "I spent an afternoon looking for a fault that turned out to be a loose connection. I was very glad nobody had watched."],
     wants: ["I'd like a reliable supply of charged batteries.", "I'd like people to leave their names with their messages.", "I'd like a clear reply from one of the stations we haven't heard lately."],
@@ -87,7 +87,7 @@ export const NPC_BACKGROUNDS: NpcBackground[] = [
   },
   {
     id: "ranger", matches: /\b(ranger|trail guide|forester)\b/,
-    identity: ["I look after paths and help people find their way.", "I work out on the trails. Checking routes, mostly.", "I'm a ranger. There's plenty to keep track of out there."],
+    identity: ["I look after the trails.", "I walk the trails and see what's fallen down since last time. And I find people. Mostly they say they weren't lost."],
     past: ["I learned the routes by walking them with people who knew the ground.", "I've worked outdoors for years. I learned to carry a spare dry layer the uncomfortable way.", "I started by helping clear paths. I got to know them a section at a time."],
     history: ["We once found someone on a path they'd walked a dozen times. Fog had made every turning look wrong.", "A fallen tree blocked a route I thought I knew well. I spent the rest of the day marking the way around.", "Someone came back to return a borrowed map. They'd added a useful note about a washout."],
     wants: ["I'd like the damaged paths marked before someone gets hurt.", "I'd like people to leave word about where they're going.", "I'd like current reports from the routes I haven't checked."],

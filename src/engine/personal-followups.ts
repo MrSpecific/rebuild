@@ -96,7 +96,7 @@ export const PERSONAL_FOLLOWUPS: Record<string, readonly PersonalFollowup[]> = {
   ],
   music: [
     { id: "practice", ask: "Did you ever hear them get through a whole tune?",
-      reply: v("Yes. Then started another tune.", "Eventually. I nearly knocked on the wall when they finally got through it.", "They did. I was halfway to the wall to congratulate them before I thought how strange that would sound. They had no idea I'd been listening."),
+      reply: v("Yes. Then started another tune.", "Once. All the way to the end. Then there was this long quiet, like they couldn't believe it either.", "They did. I was halfway to the wall to congratulate them before I thought how strange that would sound. They had no idea I'd been listening."),
       next: { ask: "Did you ever tell them you listened?", reply: v("No. Wish I had.", "No. We said hello on the stairs, but I never found a way to bring it up.") },
       responses: [
         { text: "I think they'd have liked hearing that.", delta: 1, reply: v("Probably. Too late now.", "Probably. I keep thinking it would have taken about ten seconds to say.") },

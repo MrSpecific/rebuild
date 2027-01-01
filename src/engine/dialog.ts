@@ -720,7 +720,7 @@ export function ensureBackstory(e: Entity): boolean {
   if (!next || JSON.stringify(next) === JSON.stringify(old)) return false;
   (e.attrs ??= {}).backstory = next;
   // Old origin replies belong to the discarded generated life. Other conversation memory stays.
-  if (old && e.attrs.answers) e.attrs.answers = Object.fromEntries(Object.entries(e.attrs.answers as Record<string, string>).filter(([key]) => !/^(?:origin:|loss:|want:|fear:|role$)/.test(key)));
+  if (old && e.attrs.answers) e.attrs.answers = Object.fromEntries(Object.entries(e.attrs.answers as Record<string, string>).filter(([key]) => !/^(?:origin:|loss:|want:|fear:|told:|role$)/.test(key)));
   return true;
 }
 

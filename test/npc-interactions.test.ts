@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CHARACTERS } from "../src/engine/characters";
 import { HOUR, withConfig } from "../src/engine/config";
-import { firstPerson } from "../src/engine/voices";
+import { tellings } from "../src/engine/voices";
 import { choose, discuss, showNode, validateCharacters, type CharacterDef, type DialogState } from "../src/engine/dialog";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
 import { plain } from "../src/engine/markup";
@@ -59,7 +59,8 @@ describe("asking people about the world", () => {
     const { s, p, run } = setup("camp_square");
     const survivor = s.here().find((e) => e.template === "survivor")!;
     const story = survivor.attrs!.backstory as { past: string[] };
-    expect(run(`ask ${survivor.name} about history`)).toContain(firstPerson(story.past[0]!));
+    const told = run(`ask ${survivor.name} about history`);
+    expect(tellings(story.past[0]!).filter((x) => told.includes(x))).toHaveLength(1);
     const mara = CHARACTERS.mara!;
     expect(text(discuss(s, p, survivor, "secrets", mara))).not.toContain("Jonah's not dead");
   });

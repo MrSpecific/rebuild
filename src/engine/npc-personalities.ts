@@ -31,7 +31,7 @@ const topic = (id: string, kind: PersonalKind, subject: string, question: string
 export const PERSONAL_TOPICS: readonly PersonalTopic[] = [
   topic("coffee", "likes", "morning coffee", "Do you have a morning routine?",
     "If I have coffee, I make a cup before I start anything. I like those few minutes to myself.",
-    "I used to drink it while rushing out the door. These days I sit down, even if the cup is chipped and the coffee isn't very good.",
+    "It isn't even very good coffee. I think I'd drink hot water out of that cup and be just as happy, so long as I got to sit down.",
     "That sounds nice. Do you get much time to yourself?", "It helps. I don't need the whole day to be quiet, just the beginning.",
     "I'd rather get moving straight away.", "Fair enough. I like a few minutes to wake up first."),
   topic("gardening", "likes", "growing plants", "What do you like doing when you have some time?",

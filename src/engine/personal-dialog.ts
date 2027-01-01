@@ -59,8 +59,10 @@ export function personalOptions(s: AreaState, p: Entity, npc: Entity, now: numbe
 }
 
 /** What they say to being thanked for telling you something. */
+/** What you say when they've finished. Any of THANKED has to make sense after any of these. */
+const THANKS = ["Thanks for telling me.", "Thank you. I'm glad I asked.", "Thanks. I hadn't thought about it like that.", "That's good to know. Thank you."];
 const THANKED = {
-  terse: ["Sure.", "Well. You asked.", "It's nothing.", "That's all right."],
+  terse: ["Sure.", "Any time.", "It's nothing.", "That's all right."],
   conversational: ["Thanks for listening. I don't get to talk about that much.", "Oh, you'll be sorry you asked. I can go on.", "No, thank you. Most people have wandered off by now.", "I haven't thought about that in a while. It was nice to."],
   measured: ["You're welcome.", "Not at all. It was good to be asked.", "Thank you for asking.", "I don't mind telling it."],
 };
@@ -117,7 +119,7 @@ export function personalConversation(s: AreaState, p: Entity, npc: Entity, inten
         { text: "I don't see why that matters.", action: "dismiss", to: "closed", delta: -4, reply: topic.voice?.dismiss ?? say("Then leave it.", "Well, you asked. We can talk about something else.", "I'd rather change the subject, then.") },
       ];
       case "detail": return [
-        { text: "Thanks for telling me.", action: "thanks", to: "shared", delta: 2, reply: topic.acknowledge ?? one(THANKED[style]) },
+        { text: topic.acknowledge ? "Thanks for telling me." : one(THANKS), action: "thanks", to: "shared", delta: 2, reply: topic.acknowledge ?? one(THANKED[style]) },
         { text: topic.challenge, action: "differ", to: "difference", delta: 0, reply: topic.challenged },
         ...followups(),
       ];

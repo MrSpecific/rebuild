@@ -14,7 +14,7 @@ import { scripted } from "../src/engine/rng";
 import { AreaState } from "../src/engine/state";
 import { askedOf } from "../src/engine/talk";
 import type { Entity, Outcome } from "../src/engine/types";
-import { FIRST_PERSON, VOICES, firstPerson, voiceId } from "../src/engine/voices";
+import { FIRST_PERSON, VOICES, firstPerson, tellings, voiceId } from "../src/engine/voices";
 import { getArea } from "../src/world/world";
 
 const T0 = 1_000 * HOUR + 12 * HOUR;
@@ -69,17 +69,19 @@ describe("talking to anyone", () => {
   it("tells their own history in the first person", () => {
     const { npc, run, word } = setup();
     const story = npc.attrs!.backstory as { past: string[] };
-    expect(run(`ask ${word} about their past`)).toContain(firstPerson(story.past[0]!));
+    const told = run(`ask ${word} about their past`);
+    expect(tellings(story.past[0]!).filter((x) => told.includes(x))).toHaveLength(1);
     for (const x of [...ORIGINS, ...LOSSES, ...WANTS, ...FEARS, ...RAIDER_ORIGINS, ...RAIDER_WANTS]) expect(FIRST_PERSON[x], x).toBeTruthy();
     expect(firstPerson("Lost their keys")).toBe("I lost my keys.");
   });
 
   it("keeps the hard parts for people they know", () => {
     const { s, npc, run, word } = setup();
-    const loss = firstPerson((npc.attrs!.backstory as { past: string[] }).past[1]!);
-    expect(run(`ask ${word} about their family`)).not.toContain(loss);
+    const loss = tellings((npc.attrs!.backstory as { past: string[] }).past[1]!), early = run(`ask ${word} about their family`);
+    expect(loss.filter((x) => early.includes(x))).toEqual([]);
     for (let i = 1; i <= TALK_RULES.closeTimes; i++) run(`talk ${word}`, T0 + i * HOUR);
-    expect(run("what happened to you?", T0 + 4 * HOUR)).toContain(loss);
+    const told = run("what happened to you?", T0 + 4 * HOUR);
+    expect(loss.filter((x) => told.includes(x))).toHaveLength(1);
     expect(s.get(npc.id)).toBe(npc);
   });
 

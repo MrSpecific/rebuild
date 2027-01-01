@@ -77,7 +77,7 @@ const RELS: [string, Score["she"]][] = [["sister", ["she", "her", "her"]], ["bro
 
 const ASIDE = ["You look as though there's something on your mind.", "Is something bothering you?", "You keep looking down the road.", "You've gone quiet. What is it?", "Something's wrong, isn't it?"];
 const ASK = ["It's been on my mind, that's all. My {rel} had {thing}. Somebody took it off {him}, the winter {he} died. Now I hear they've been seen at {place}, and they've still got it. I can't go myself. I'd like it back.",
-  "You notice things. All right. When my {rel} died, somebody walked off with {thing}. It's worth nothing. It was {his}. I'm told whoever it was is staying round {place}.",
+  "You notice things. All right. When my {rel} died, somebody walked off with {thing}. It isn't worth anything, except to me. They say whoever took it is staying around {place}.",
   "Somebody told me something yesterday, and I can't put it down. There's a person at {place} carrying {thing}. That was my {rel}'s. It went missing the week {he} died.",
   "I had a {rel}. {He} had {thing}, and {he} never let go of it. I wasn't there when {he} died, and it was gone when I got there. Now I'm told it's at {place}, in somebody's pocket.",
   "It's a small thing. {Thing}. It was my {rel}'s, and somebody took it while we were burying {him}. They've turned up at {place}. I don't trust myself to go."];
