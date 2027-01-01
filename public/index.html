@@ -2216,6 +2216,7 @@
   const QUIET_MS = 5000, PING_MS = 25000, PONG_MS = 8000, CONNECT_MS = 12000;
   let retryTimer = 0, countdown = 0, wasLost = false;
   let quietTimer = 0, steadyTimer = 0, beat = 0;
+  let connectionAttempt = 0, takenOver = false;
   let lastLine = 0, unanswered = 0, checkLast = false; // the last line we had, and a command that may have gone with the connection
   function setConn(state, text) {
     mapPanel?.navigation.connection(state === "online");
@@ -2245,6 +2246,7 @@
     b.classList.remove("hidden");
   }
   function scheduleReconnect(delay) {
+    if (closing || takenOver) return;
     clearTimeout(retryTimer);
     clearInterval(countdown);
     const at = Date.now() + delay;
@@ -2280,7 +2282,7 @@
   }
   /** Coming back to the page, or onto a network: phones cut the connection without saying so. */
   function wake() {
-    if (closing) return;
+    if (closing || takenOver) return;
     if (online()) return ping(ws, PONG_MS / 2);
     if (!wasLost || ws?.readyState === WebSocket.CONNECTING) return;
     clearTimeout(retryTimer); clearInterval(countdown);
@@ -2296,7 +2298,8 @@
   }
   function ping(sock, wait = PONG_MS) {
     if (ws !== sock || !online()) return;
-    sock.send("ping");
+    try { sock.send("ping"); }
+    catch { sock.onclose({ code: 1006 }); try { sock.close(4005); } catch {} return; }
     const due = Date.now() + wait;
     clearTimeout(beat);
     beat = setTimeout(() => {
@@ -2323,10 +2326,23 @@
 
   let unseen = false; // unseen: shown a room we haven't managed to connect to yet
   function connect(shown = false) {
+    if (closing || takenOver) return;
+    unseen ||= shown;
+    // Travel notices, close events, retry clicks and network events can arrive together.
+    // Only the current attempt may own the socket or schedule its replacement.
+    if (ws?.readyState === WebSocket.CONNECTING || (online() && !moving)) return;
+    clearTimeout(retryTimer); clearInterval(countdown); clearTimeout(beat);
+    const previous = ws, attempt = ++connectionAttempt;
     const proto = location.protocol === "https:" ? "wss" : "ws";
     if (!moving && !blip) setConn(wasLost ? "reconnecting" : "connecting", wasLost ? "Reconnecting" : "Connecting");
-    const mine = ws = new WebSocket(`${proto}://${location.host}/ws?ahead${(unseen ||= shown) ? "&moved" : ""}${wasLost && lastLine ? `&back=${lastLine}` : ""}`);
+    const mine = ws = new WebSocket(`${proto}://${location.host}/ws?ahead${unseen ? "&moved" : ""}${wasLost && lastLine ? `&back=${lastLine}` : ""}`);
+    // Retire the old area connection even if its close frame has not arrived yet.
+    if (previous && previous.readyState < WebSocket.CLOSING) try { previous.close(moving ? 4000 : 4005); } catch {}
     let opened = false, roomShown = false;
+    const nextArea = () => {
+      if (ws !== mine || closing || takenOver) return;
+      journalPanel?.lost(); connect(roomShown);
+    };
     const slow = setTimeout(() => { if (ws === mine) { mine.onclose({ code: 1006 }); mine.close(); } }, CONNECT_MS);
     ws.onopen = () => {
       clearTimeout(slow);
@@ -2372,7 +2388,7 @@
       if (m.type === "moved") {
         if (!moving) { moving = true; waitingFor = 0; disableOldWays(); moveOn(); }
         // Someone who's said nothing here (carried, or just following) can wait many seconds for the old connection to close. Don't.
-        setTimeout(() => { if (ws === mine && !closing) { journalPanel?.lost(); connect(roomShown); } }, 0);
+        setTimeout(nextArea, 0);
       }
       if (m.type === "out") heard(m);
       else if (m.type === "status") standing(m, mineYet);
@@ -2402,6 +2418,9 @@
       }
       if (ev.code !== 4000 && ["travelling", "working"].includes(coolWhy)) coolUntil = 0, coolWhy = "";
       if (ev.code === 4001) {
+        takenOver = true;
+        clearTimeout(retryTimer); clearInterval(countdown); clearTimeout(quietTimer); clearTimeout(moveTimer);
+        moving = blip = false;
         settle();
         setConn("offline", "Elsewhere");
         banner("You're playing in another tab or window. Take over to play here.", true);
@@ -2413,7 +2432,7 @@
       if (ev.code === 4000) {
         settle();
         if (!moving) { moving = true; moveOn(); }
-        setTimeout(() => connect(roomShown), 0);
+        setTimeout(nextArea, 0);
         return;
       }
       clearTimeout(moveTimer);
@@ -2425,8 +2444,8 @@
       moving = false;
       ws = null;
       // Turned away rather than cut off? A login that ran out won't get better by trying again.
-      if (!opened) fetch("/api/resume", { credentials: "same-origin" }).then((r) => r.json()).then((res) => {
-        if (closing || (res.ok && !res.needsRegion)) return;
+      if (!opened) fetch("/api/resume", { credentials: "same-origin" }).then((r) => r.ok ? r.json() : undefined).then((res) => {
+        if (closing || takenOver || attempt !== connectionAttempt || !res || (res.ok !== false && res.needsRegion !== true)) return;
         closing = true;
         try { if (!res.ok) sessionStorage.setItem("rb_why", "Your login ran out. Sign in again."); } catch {}
         location.reload();
