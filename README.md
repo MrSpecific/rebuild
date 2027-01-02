@@ -198,7 +198,9 @@ five-game-minute cooldown per animal; repeated friendly contact does not farm sk
 Noise: `shout` or `yell get away` can scare wildlife, alert nearby enemies, or draw
 an occasional new enemy through an open exit. Enemy hearing affects detection.
 Shouting reveals concealment, but friendly and owned animals are left alone and
-safe areas prevent attacks. Messages still reach neighbouring areas on every shout;
+safe areas prevent unprovoked attacks. Animals already in sight can still be hunted
+on safe ground and may defend themselves; players and human NPCs remain protected.
+Messages still reach neighbouring areas on every shout;
 world reactions have a shared ten-game-minute cooldown.
 
 Observation: `observe`, `observe around`, or `watch` costs two energy and can spot

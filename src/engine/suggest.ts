@@ -797,7 +797,7 @@ function idle(v: View, kinds: Record<string, PickOption[]>): PickOption[] {
   no(!shiftOf(v.me), "shift");
   no(!canMeditate(v.me), "meditate");
   no(!fishingWater(v.s.area), "fish", "angle");
-  no(!!v.s.area.safe, "hunt", "stalk");
+  no(!!v.s.area.safe && !v.foes.some(e => isAnimal(e) && !e.npc?.owner), "hunt", "stalk");
   no(!hasFire(v.s), "warm");
   no(!v.me.player?.following, "unfollow");
   no(!followersOf(v.s, v.me).length, "followers");

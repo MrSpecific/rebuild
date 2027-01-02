@@ -23,6 +23,7 @@ import { loadedIn, reloadGun, weaponTraits } from "./tactics";
 import { keepsWalking } from "./trips";
 import type { Direction, Entity } from "./types";
 import { scatterWildlife, wildlifeProfile } from "./wildlife";
+import { isAnimal } from "./world-actions";
 
 export interface Aim {
   area: string;
@@ -99,7 +100,6 @@ export function aim(s: AreaState, me: Entity, args: string, { now, realNow }: { 
   const say = (text: string) => new Out().to(me.id, text);
   let q = args.trim().replace(/\b(?:carefully|slowly|properly)\b/gi, "").replace(/\s+/g, " ").trim();
   if (/^(?:off|down|none|lower|stop|cancel)$/i.test(q)) return say(dropAim(s, me) ? "You ease off." : "You aren't aiming at anything.");
-  if (s.area.safe) return say("This is a safe place. No fighting here.");
   if (isStunned(me, now)) return say("You're still reeling.");
   let item = s.get(inHand(s, me)), thrown = false;
   const swap = /^(.+?)\s+at\s+(.+)$/i.exec(q);
@@ -118,6 +118,7 @@ export function aim(s: AreaState, me: Entity, args: string, { now, realNow }: { 
     : q ? s.find(q, targets) : chosen ?? targets.find((e) => e.attrs?.target === me.id) ?? (targets.length === 1 ? targets[0] : undefined);
   // Down a street or off a roof, into the next place.
   const far = !t && dir && item?.weapon?.ranged && !thrown ? reachable(s, me).some((x) => x.dir === dir) : false;
+  if (s.area.safe && !far && (!t || !isAnimal(t))) return say("This is a safe place. No fighting here.");
   if (!t && dir && !far) return say("You've no clear shot that way.");
   if (!t && !far) return say(q ? "You can't see anybody like that to aim at." : targets.length ? "Aim at whom?" : "There's nobody here to aim at.");
   const at: Pick<Aim, "area" | "by" | "target" | "dir"> = { area: s.area.id, by: item?.id ?? "", ...(t ? { target: t.id } : { dir: dir! }) };

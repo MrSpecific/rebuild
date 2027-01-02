@@ -696,7 +696,7 @@ function grudge(npc: Entity, other: Entity, now: number): boolean {
 /** An NPC's turn: fight whoever it is angry at, or (if aggressive) pick a victim. */
 export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: number = now): Out {
   const out = new Out();
-  if (state.area.safe || !npc.npc || !isAwake(npc, now) || npc.conditions?.bound || !isAlive(npc)) return out;
+  if ((state.area.safe && !isAnimal(npc)) || !npc.npc || !isAwake(npc, now) || npc.conditions?.bound || !isAlive(npc)) return out;
   if (isStunned(npc, now)) return out;
   const caught = heldTurn(state, npc, now, realNow);
   if (caught) return out.merge(caught);
@@ -730,6 +730,7 @@ export function npcTurn(state: AreaState, npc: Entity, now: number, realNow: num
   const sparesHelpless = responseOf(npc) !== "lethal";
   const valid = (p: Entity | undefined): p is Entity =>
     !!p && p.id !== npc.id && !!p.stats && p.loc.area === state.area.id && isAlive(p) && !onJourney(state, p) &&
+    (!state.area.safe || grudge(npc, p, now)) &&
     (!sparesHelpless || !p.conditions?.bound) &&
     (p.kind === "player" ? !!p.player?.online && (isAwake(p, now) || (!sparesHelpless && !cfg.knockout.npcsSpareDowned)) : isAwake(p, now)) && detect(state, npc, p, now, out);
 

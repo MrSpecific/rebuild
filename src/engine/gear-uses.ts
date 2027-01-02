@@ -15,6 +15,7 @@ import { respectPlayerItem } from "./loot";
  */
 import { CATCHMENTS, catchmentsHere, catchmentWords, isCatchment, rainHours } from "./rain-catchments";
 import { woodcutting } from "./woodcutting";
+import { isAnimal } from "./world-actions";
 import { recordExtraDrink } from "./urination";
 import { canLookOut, hasGlass, heightOf, lookAbroad } from "./vantage";
 import { affordanceTools, type Hooks } from "./affordances";
@@ -666,7 +667,7 @@ function spray(t: Try): Out | undefined {
   if (no) return no;
   const foe = who ? t.s.find(article(who), foes) : foes.find((e) => e.attrs?.target === t.me.id);
   if (!foe) return say(t, who ? "They aren't here." : "At whom?");
-  if (t.s.area.safe) return say(t, "This is a safe place. No fighting here.");
+  if (t.s.area.safe && !isAnimal(foe)) return say(t, "This is a safe place. No fighting here.");
   if (!isAlive(foe) || !isAwake(foe, t.now)) return say(t, "They're past noticing.");
   if (foe.npc?.owner === t.me.name) return say(t, "That's your own animal!");
   if (foe.kind === "player" && (!t.me.player?.pvp || !foe.player?.pvp || (!!t.me.player.group && t.me.player.group === foe.player.group))) return say(t, `You think better of it. ${foe.name} hasn't agreed to a fight.`);

@@ -8,11 +8,12 @@ import { repeatApplicable } from "./commands";
 import { recoveryActions } from "./recovery-actions";
 import { capitalize, isAlive, isAwake, type AreaState, type Out } from "./state";
 import type { Entity } from "./types";
+import { isAnimal } from "./world-actions";
 
 /** Stable identities, never ordinal names: losing one target must not select its neighbour. */
 export function combatTargets(s: AreaState, me: Entity, now: number): Entity[] {
-  if (s.area.safe) return [];
   return s.here().filter((e) => e.id !== me.id && !!e.stats && isAlive(e) && isAwake(e, now) && canSee(s, me, e, now)
+    && (!s.area.safe || isAnimal(e))
     && (e.kind === "npc" ? e.npc?.owner !== me.name : e.kind === "player" && !!e.player?.online && !!e.player.pvp && !!me.player?.pvp && !(me.player.group && me.player.group === e.player.group)));
 }
 

@@ -15,6 +15,7 @@
  */
 import { aimOf, dropAim, useAim } from "./aiming";
 import { yours } from "./item-names";
+import { isAnimal } from "./world-actions";
 import { lookupArea } from "./bookmarks";
 import { attack, isStunned, queueNext, weaponOf } from "./combat";
 import { MINUTE } from "./config";
@@ -69,8 +70,8 @@ export interface Mark { id: AreaId; dir: Direction; m: number }
 /** The places somebody here could shoot into, nearest first: a few each way. */
 export function marks(s: AreaState, me: Entity, reach: number): Mark[] {
   const height = heightHere(s, me);
-  if (s.area.safe || !reach || s.weather?.condition === "fog" || !canLookOut(s.area) || (!s.area.outdoor && height < 1)) return [];
-  const open = (a: AreaDef | undefined): a is AreaDef => !!a && a.outdoor && !a.dark && !a.safe;
+  if (!reach || s.weather?.condition === "fog" || !canLookOut(s.area) || (!s.area.outdoor && height < 1)) return [];
+  const open = (a: AreaDef | undefined): a is AreaDef => !!a && a.outdoor && !a.dark;
   const known = (me.attrs?.foundExits as string[] | undefined) ?? [];
   const out: Mark[] = [];
   const add = (x: Mark) => { if (x.m <= reach && !out.some((o) => o.id === x.id) && out.filter((o) => o.dir === x.dir).length < LONGSHOT.eachWay) out.push(x); };
@@ -106,6 +107,8 @@ export function parseAim(args: string): { who: string; dir?: Direction; /** The 
 /** One shot, on its way to somewhere else. Plain data: it crosses between areas. */
 export interface Shot {
   from: AreaId;
+  /** Safe origin still protects people when the destination resolves the target. */
+  safeFrom?: boolean;
   /** Which way they're shooting, how far, how high up they are, and how far the weapon carries. */
   dir: Direction; m: number; height: number; reach: number;
   who: string;
@@ -139,9 +142,8 @@ export function aimAt(s: AreaState, me: Entity, args: string, ctx: { now: number
   if (!held) return dir ? say("You've nothing in your hands that reaches that far.") : undefined;
   const all = reachable(s, me);
   if (!dir && !all.length) return undefined;
-  if (s.area.safe) return say("This is a safe place. No fighting here.");
   const areas = dir ? all.filter((x) => x.dir === dir) : all;
-  if (!areas.length) return say(noShot(s, me, dir!));
+  if (!areas.length) return say(s.area.safe ? "This is a safe place. No fighting here." : noShot(s, me, dir!));
   if (isStunned(me, ctx.now)) return say("You're still reeling and can't fight back yet.");
   const line = `${verb} ${args}`.trim();
   const busy = queueNext(s, me, ctx.realNow, line, "take the shot");
@@ -169,7 +171,7 @@ function noShot(s: AreaState, me: Entity, dir: Direction): string {
 function shotFrom(s: AreaState, me: Entity, held: { w: Weapon; item: Entity }, x: Mark, who: string, now: number, subdue: boolean): Shot {
   const ammo = s.held(me.id).filter((e) => e.template === held.w.ammo);
   return {
-    from: s.area.id, dir: x.dir, m: x.m, height: heightHere(s, me), reach: reachOf(held.w, held.item), who, ...(subdue ? { subdue } : {}),
+    from: s.area.id, safeFrom: !!s.area.safe, dir: x.dir, m: x.m, height: heightHere(s, me), reach: reachOf(held.w, held.item), who, ...(subdue ? { subdue } : {}),
     stealth: shooterStealth(s, me, now), ...(silenced(held.item) ? { silenced: true } : {}),
     bundle: structuredClone([me, held.item, ...ammo]),
   };
@@ -192,8 +194,8 @@ export interface Sighted { id: string; name: string; enemy: boolean }
 
 /** For somebody up high with a weapon in their hands: who's here to shoot at. */
 export function sighted(s: AreaState, shooter: Entity, now: number): Sighted[] {
-  if (s.area.safe) return [];
-  return inView(s, now).filter((e) => e.kind === "npc" && e.npc?.owner !== shooter.name).map((e) => ({ id: e.id, name: e.name, enemy: enemy(e, shooter) }));
+  const safe = s.area.safe || !!lookupArea(shooter.loc.area ?? "")?.safe;
+  return inView(s, now).filter((e) => (!safe || isAnimal(e)) && e.kind === "npc" && e.npc?.owner !== shooter.name).map((e) => ({ id: e.id, name: e.name, enemy: enemy(e, shooter) }));
 }
 
 /** The same, as they'd read it: each enemy a button that takes the shot. */
@@ -229,8 +231,10 @@ export function takeShot(s: AreaState, shot: Shot, now: number, realNow: number,
   const out = new Out();
   const [sent, ...things] = structuredClone(shot.bundle);
   const me = sent!, back = (landed: Landed) => ({ out, landed });
-  if (s.area.safe || s.get(me.id)) return back(nothing("nobody"));
-  const there = inView(s, now);
+  if (s.get(me.id)) return back(nothing("nobody"));
+  const safe = s.area.safe || shot.safeFrom || !!lookupArea(shot.from)?.safe;
+  const visible = inView(s, now);
+  const there = shot.who ? visible : visible.filter(e => !safe || isAnimal(e));
   let target = shot.who.startsWith("#") ? there.find((e) => e.id === shot.who.slice(1)) : shot.who ? s.find(shot.who, there) : undefined;
   if (!target && !shot.who) {
     target = there.filter((e) => enemy(e, me) && !e.conditions?.bound && isAwake(e, now))[0];
@@ -238,6 +242,7 @@ export function takeShot(s: AreaState, shot: Shot, now: number, realNow: number,
     if (!target && others.length) return back(nothing("whom", [...new Set(others.map((e) => e.name))].slice(0, 5).join(", ")));
   }
   if (!target) return back(nothing("nobody"));
+  if (safe && !isAnimal(target)) return back(nothing("no", "This is a safe place. No fighting here."));
   if (target.npc?.owner === me.name) return back(nothing("no", "That's your own animal!"));
   if (target.player) {
     if (!me.player?.pvp) return back(nothing("no", "You haven't opted into PvP. Type 'pvp on' if you really want to fight other players."));

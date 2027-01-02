@@ -387,7 +387,7 @@ numbers are game balance values; gun bashes use blunt melee damage.
 - **How it's going** (battle-signs.ts, from squads.ts): the player is told once when a fight turns dire (with a clear way out,
   if others are blocked) and once when they turn it round. The page draws the swing as the line over the fight controls,
   each enemy's danger as five bars with what they're about to do beneath, a mark on ways out somebody's standing in, and Run when it's dire.
-- **PvP is opt-in.** Both players must have `pvp on`; groupmates cannot fight each other; safe areas forbid all combat. Attacking a player flags you hostile for 30 game minutes, during which you cannot turn PvP off. In the prototype a player beaten in PvP is downed like any other, never killed.
+- **PvP is opt-in.** Both players must have `pvp on`; groupmates cannot fight each other; safe areas protect players and human NPCs. Animals can be hunted there, including aimed, thrown, and cross-area shots, and can retaliate against their attackers. Safe-ground hunting does not spawn extra wildlife or provoke attacks on bystanders. Attacking a player flags you hostile for 30 game minutes, during which you cannot turn PvP off. In the prototype a player beaten in PvP is downed like any other, never killed.
 - `flee` runs through a random exit nobody is blocking on d20 + agility vs 8.
 
 **Attack styles and damage types.** The verb picks the style: `stab` (pierce),

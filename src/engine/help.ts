@@ -298,7 +298,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       { usage: "brew <recipe>, brew recipes", does: "brew coffee or tea at a fire, or start ale, cider, mead, or root beer in an empty fermentation crock" },
       { usage: "brew status / brew collect [#crock id]", does: "check timed batches and bottle finished brews; crocks retain batches across travel and offline time" },
       { usage: "distill <recipe>, distill recipes", does: "use a camp still beside a fire to turn brew servings into spirits, or herbs into an aromatic hydrosol" },
-      { usage: "hunt [animal], stalk <animal>", does: "track and hunt game, or approach quietly first; perception and hearing can defeat your stealth" },
+      { usage: "hunt [animal], stalk <animal>", does: "track and hunt game, or approach quietly first; animals already in sight can be hunted on safe ground too, and may defend themselves" },
       { usage: "tracks / track [animal]", does: "read wildlife signs without attacking; survival skill identifies species and travel directions; darkness and weather affect tracks" },
       { usage: "skin / butcher <carcass>", does: "get meat and hide" },
       { usage: "fish", does: "fish where there's water" },

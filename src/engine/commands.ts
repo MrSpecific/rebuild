@@ -2119,7 +2119,6 @@ export const strenuousCraft = (recipe: Recipe): boolean => !lightCraft(recipe) &
 
 const hunt: Handler = (s, me, args, ctx, verb) => {
   const { now } = ctx;
-  if (s.area.safe) return say("Not here. This is a safe place; take your hunting outside.", me);
   if (inFight(s, me, now)) return say("You're a little busy being hunted yourself!", me);
   const q = args.trim().toLowerCase();
   const animals = visible(s, me).filter((e) => e.npc && ANIMAL_ROLES.has(e.npc.role ?? "") && isAlive(e) && !e.npc.owner);
@@ -2129,6 +2128,7 @@ const hunt: Handler = (s, me, args, ctx, verb) => {
   const out = new Out();
   if (!t) {
     // Nothing in sight: follow tracks.
+    if (s.area.safe) return say("There's no game in sight here. Look for tracks outside the settlement.", me);
     const wild = (s.area.spawns ?? [])
       .map((sp, i) => ({ sp, i }))
       .filter(({ sp }) => sp.wildlife && (!q || TEMPLATES[sp.template]!.keywords.some((k) => k.startsWith(q))));
@@ -3227,7 +3227,7 @@ const eat: Handler = (s, me, args, ctx, verb) => {
 // ---------- Combat ----------
 
 function pvpBlock(s: AreaState, me: Entity, t: Entity): string | undefined {
-  if (s.area.safe) return "This is a safe place. No fighting here.";
+  if (s.area.safe && !isAnimal(t)) return "This is a safe place. No fighting here.";
   if (t.kind !== "player") return undefined;
   if (!me.player?.pvp) return "You haven't opted into PvP. Type 'pvp on' if you really want to fight other players.";
   if (!t.player?.pvp) return `${t.name} hasn't opted into PvP.`;

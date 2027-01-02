@@ -133,6 +133,24 @@ describe("what a weapon reaches", () => {
 });
 
 describe("shooting into another place", () => {
+  it.each(["origin", "destination", "both"])("allows hunting across safe %s ground but protects people", safe => {
+    const { w, s, me, gun, foe } = setup("s0");
+    s.area.safe = safe !== "destination";
+    const there = w.at("s1"); there.area.safe = safe !== "origin";
+    const animal = foe("s1", "deer"), human = foe("s1");
+    rig(there, fixed(19));
+    const ammo = () => s.countOf(me.id, gun.weapon!.ammo!);
+    const before = ammo();
+    expect(w.run(me, "shoot raider north")).toContain("safe place");
+    expect(human.stats!.hp).toBe(400); expect(ammo()).toBe(before);
+    const player = newPlayer(there, "Other", w.now); login(there, player.id, w.now);
+    me.player!.pvp = player.player!.pvp = true;
+    const hp = player.stats!.hp;
+    expect(w.run(me, "shoot Other north")).toContain("safe place");
+    expect(player.stats!.hp).toBe(hp); expect(ammo()).toBe(before);
+    w.run(me, "shoot deer north");
+    expect(animal.stats!.hp).toBeLessThan(400); expect(ammo()).toBe(before - 1);
+  });
   it("hits somebody down the street, uses a round, and pays what a kill pays", () => {
     const { w, s, me, gun, foe } = setup();
     const raider = foe("s1", "raider", 1);
