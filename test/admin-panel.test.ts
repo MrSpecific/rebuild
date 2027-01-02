@@ -36,6 +36,21 @@ async function setup() {
 }
 
 describe("admin HTTP authorization and account projections", () => {
+  it("keeps admin access on the original account when signing in with a renamed character", async () => {
+    const g = await setup();
+    expect(g.world.renameCharacter("p:steward", "New Steward").ok).toBe(true);
+    const renamed = await g.world.login("New Steward", "secret", "existing");
+    const allowed = await g.call("/api/admin/session", renamed.token!);
+    expect(allowed.status).toBe(200);
+    expect(await allowed.json()).toMatchObject({ viewer: { account: "steward", display: "New Steward", admin: true } });
+    // A display name in the allowlist cannot grant access to another underlying account.
+    g.env.ADMINS = "New Steward";
+    const denied = await g.call("/api/admin/session", renamed.token!);
+    expect(denied.status).toBe(403);
+    const error = await denied.json() as { error: string };
+    expect(error.error).toContain("New Steward (account: steward)");
+    expect(error.error).not.toContain(renamed.token!);
+  });
   it("rejects missing sessions, regular users, cross-origin reads, and forged admin headers", async () => {
     const g = await setup();
     expect((await g.call("/api/admin/players", "")).status).toBe(401);

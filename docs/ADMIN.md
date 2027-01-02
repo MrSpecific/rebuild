@@ -10,7 +10,10 @@ account names, matched without case sensitivity. Renaming a character does not
 grant or remove admin access. Configure local overrides in `.dev.vars`, and
 deployed accounts in `cloudflare.config.ts`. Only list trusted accounts; these
 accounts also have in-game admin powers. The current configuration lists
-`MrSpecific`. The public sign-in page contains no player data; every admin API
+`ash`, the original account ID of the character now named MrSpecific. Use `ash`
+in `ADMINS`; `MrSpecific` remains a valid sign-in name but is not the account ID.
+Access-denied messages show the signed-in user's account ID to help diagnose
+allowlist mismatches. The public sign-in page contains no player data; every admin API
 request and World RPC checks the session and allowlist.
 
 ## Player directory

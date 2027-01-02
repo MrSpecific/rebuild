@@ -13,7 +13,7 @@ export async function adminHttp(req: Request, env: Env, token: string): Promise<
   try {
     const viewer = token ? await world.adminSession(token) : null;
     if (!viewer) return response({ error: "Sign in to continue." }, 401);
-    if (!viewer.admin) return response({ error: "This account is not an administrator." }, 403);
+    if (!viewer.admin) return response({ error: `Signed in as ${viewer.display} (account: ${viewer.account}), but this account is not an administrator. Ask the server owner to check admin access for this account.` }, 403);
     if (url.pathname === "/api/admin/session" && req.method === "GET") return response({ viewer });
     if (url.pathname === "/api/admin/players" && req.method === "GET") return response(await world.adminPlayers(token, url.searchParams.get("q") ?? "", url.searchParams.get("filter") ?? "all", url.searchParams.get("after") ?? ""));
     if (url.pathname === "/api/admin/player" && req.method === "GET") {

@@ -37,7 +37,8 @@ export default defineConfig({
       CONFIG_JSON: bindings.text(""),
       // Comma-separated account names with admin powers (@ commands and the admin panel).
       // Trusted immutable account names only; local testing can override this in .dev.vars.
-      ADMINS: bindings.text("MrSpecific"),
+      // MrSpecific's original account key is ash; character renames do not change it.
+      ADMINS: bindings.text("ash"),
     },
   },
 });
