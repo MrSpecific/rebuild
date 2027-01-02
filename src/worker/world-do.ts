@@ -28,7 +28,8 @@ import { partyCommand, partyOf, type Party, type PartyBook } from "../engine/par
 import { CHARACTERS } from "../engine/characters";
 import { FIRST_STARTS, ZONES, getArea, allAreas, checkBuildOp, loadBuilds, regionOf } from "../world/world";
 import { created, describe as describeBuild, type BuildOp, type BuildRecord } from "../world/builder";
-import { areaStub, gameNow, setup, type Env } from "./shared";
+import { areaStub, gameNow, isAdmin, setup, type Env } from "./shared";
+import { AdminData, adminCursor } from "./admin-data";
 import { t } from "../engine/markup";
 import { emptyBook, gmAllow, type GmBook } from "../engine/gm-prompt";
 import { characterNameProblem, nameAtStart, nameDirectory, normalizeCharacterName, plainName, updateNameFlags, updateNameReferences, type CharacterIdentity } from "../engine/character-names";
@@ -91,6 +92,7 @@ export const SESSION_DAYS = 30;
 export class WorldDO extends DurableObject<Env> {
   private sql: SqlStorage;
   private emails: AccountEmail;
+  private administration: AdminData;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -127,6 +129,7 @@ export class WorldDO extends DurableObject<Env> {
     `);
     this.syncBuilds();
     this.emails = new AccountEmail(ctx.storage, env);
+    this.administration = new AdminData(this.sql);
     // Approved repairs must also reach offline characters. Do not block World initialization:
     // loading the area calls back here to verify that it holds the authoritative character.
     ctx.waitUntil(Promise.resolve().then(() => this.resumeCharacterRecoveries()));
@@ -205,6 +208,8 @@ export class WorldDO extends DurableObject<Env> {
       });
       emailNotice = "Check your inbox to confirm your recovery email.";
     } else if (email && !address?.verified) emailNotice = "Confirm your recovery email using the welcome link. Use 'Resend confirmation' if you need another.";
+    const ban = this.administration.ban(key);
+    if (ban) return { ok: false, error: `Account access suspended${ban.until ? ` until ${new Date(ban.until).toISOString()}` : " indefinitely"}. ${ban.reason}` };
     const token = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/[^A-Za-z0-9]/g, "");
     this.sql.exec("INSERT INTO sessions VALUES (?, ?, ?)", token, key, Date.now());
     if (welcome) await this.emails.schedule();
@@ -260,6 +265,7 @@ export class WorldDO extends DurableObject<Env> {
     return { ok: true, message: "Password changed. Sign in with your new password." };
   }
   socketAuthorized(name: string, token?: string): boolean {
+    if (this.administration.ban(this.accountKey(name))) return false;
     return token ? this.sessionName(token) === this.accountKey(name)
       : !this.sql.exec("SELECT 1 FROM account_security WHERE account = ?", this.accountKey(name)).toArray().length;
   }
@@ -385,7 +391,7 @@ export class WorldDO extends DurableObject<Env> {
       this.sql.exec("DELETE FROM sessions WHERE token = ?", token);
       return undefined;
     }
-    return row.name;
+    return this.administration.ban(row.name) ? undefined : row.name;
   }
 
   /** Pick up a saved login (the session cookie): who, and whether they still need a region. Renews it. */
@@ -418,6 +424,7 @@ export class WorldDO extends DurableObject<Env> {
   setLocation(name: string, area: string, online: boolean, heading?: Heading | null, expectedArea?: string): boolean {
     const zone = getArea(area)?.zone ?? "";
     const account = this.accountKey(name);
+    if (this.administration.ban(account)) online = false;
     const was = this.sql.exec<{ area: string; online: number; updated: number }>("SELECT area, online, updated FROM locations WHERE name = ?", account).toArray()[0];
     if (expectedArea !== undefined && was?.area !== expectedArea) return false;
     this.sql.exec(
@@ -426,6 +433,7 @@ export class WorldDO extends DurableObject<Env> {
     );
     const turned = heading !== undefined && this.keepHeading(account, heading);
     if (was?.area !== area) this.characterCreated(account);
+    if (was && was.area !== area) this.administration.event("travel", account, null, `${this.displayName(account)} arrived at ${getArea(area)?.name ?? area}.`);
     if (!turned && was && !!was.online === online && (!online || was.area === area)) return true;
     this.showFriends(this.knownBy(account));
     // Say so when a friend turns up, but not each time their connection drops.
@@ -439,7 +447,94 @@ export class WorldDO extends DurableObject<Env> {
   /** They've come into this area: note it, and hand over all the World knows that they'll want, in one go. */
   cameIn(name: string, area: string, heading: Heading | null): { group: string | null; news: FriendsNews; unread: number } {
     this.setLocation(name, area, true, heading, area);
+    this.connectionChanged(name, area, true);
     return { group: this.partyIdOf(name) ?? null, news: this.friendsOf(name), unread: this.unreadCount(name) };
+  }
+
+  /** Actual socket transitions, separate from the game's reconnect grace period and offline travel. */
+  connectionChanged(name: string, area: string, connected: boolean): void {
+    const account = this.accountKey(name), location = this.loc(account);
+    if (!location || location.area !== area || connected && this.administration.ban(account)) return;
+    this.administration.connection(account, connected);
+  }
+
+  adminSession(token: string) {
+    const account = this.sessionName(token);
+    return account ? { account, display: this.displayName(account), admin: isAdmin(this.env, account) } : null;
+  }
+  private requireAdmin(token: string): string {
+    const viewer = this.adminSession(token);
+    if (!viewer?.admin) throw new Error("Admin access required.");
+    return viewer.account;
+  }
+  adminPlayers(token: string, query = "", filter = "all", after = "") {
+    this.requireAdmin(token);
+    const result = this.administration.players(query, filter, after);
+    return { ...result, players: result.players.map(p => ({ ...p, place: p.area ? getArea(p.area)?.name ?? p.area : null, admin: isAdmin(this.env, p.account) })) };
+  }
+  async adminPlayer(token: string, name: string) {
+    this.requireAdmin(token);
+    const account = this.accountKey(name), player = this.administration.player(account);
+    if (!player) return null;
+    let character: Awaited<ReturnType<import("./area-do").AreaDO["adminCharacter"]>> | null = null;
+    let warning: string | undefined;
+    if (player.area) {
+      try { character = await areaStub(this.env, player.area).adminCharacter(account); }
+      catch { warning = "Character details are temporarily unavailable. The account record is still available."; }
+      if (!character && !warning) warning = "No character snapshot here; the player may be travelling. Refresh shortly.";
+    }
+    this.requireAdmin(token);
+    return { player: { ...player, place: player.area ? getArea(player.area)?.name ?? player.area : null, admin: isAdmin(this.env, account) }, character, warning };
+  }
+  async adminBan(token: string, name: string, reason: string, durationHours: number | null, revoke = false) {
+    const moderator = this.requireAdmin(token), account = this.accountKey(name);
+    if (!this.known(account)) return { ok: false, error: "No such player." };
+    if (isAdmin(this.env, account)) return { ok: false, error: "Admin accounts cannot be banned here. Change the admin allowlist first." };
+    reason = reason.trim();
+    if (!reason || reason.length > 500) return { ok: false, error: "Give a reason of 1–500 characters." };
+    if (!revoke && durationHours !== null && (!Number.isFinite(durationHours) || durationHours < 1 || durationHours > 8760)) return { ok: false, error: "Choose a duration from 1 hour to 1 year, or permanent." };
+    const until = durationHours === null ? null : Date.now() + durationHours * 3_600_000;
+    this.ctx.storage.transactionSync(() => {
+      if (revoke) this.sql.exec("DELETE FROM account_bans WHERE account = ?", account);
+      else {
+        this.sql.exec("INSERT INTO account_bans VALUES (?, ?, ?, ?, ?) ON CONFLICT(account) DO UPDATE SET reason = excluded.reason, moderator = excluded.moderator, created = excluded.created, until = excluded.until", account, reason, moderator, Date.now(), until);
+        this.sql.exec("DELETE FROM sessions WHERE name = ?", account);
+        // Legacy sockets without session tokens must not become valid again after a ban expires.
+        this.sql.exec("INSERT INTO account_security VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET reset_at = excluded.reset_at", account, Date.now());
+        this.sql.exec("UPDATE player_connections SET connected = 0, last_disconnected = ? WHERE account = ?", Date.now(), account);
+      }
+      this.administration.event(revoke ? "unban" : "ban", moderator, account,
+        `${moderator} ${revoke ? "lifted the ban for" : "banned"} ${this.displayName(account)}${revoke ? "" : until ? ` until ${new Date(until).toISOString()}` : " permanently"}: ${reason}`);
+    });
+    let disconnectPending = false;
+    const location = this.loc(account);
+    if (!revoke && location) {
+      try { await areaStub(this.env, location.area).disconnectAccount(account, "Account access suspended. Please sign in for details."); }
+      catch { disconnectPending = true; }
+    }
+    return { ok: true, ban: this.administration.ban(account), disconnectPending };
+  }
+  async adminFeed(token: string, cursors: Record<string, number> = {}, name = "") {
+    this.requireAdmin(token);
+    const account = name ? this.accountKey(name) : "";
+    const global = this.administration.feed(adminCursor(cursors.world), account);
+    const locations = account ? [this.loc(account)].filter((v): v is NonNullable<typeof v> => !!v)
+      : this.sql.exec<{ area: string }>("SELECT DISTINCT area FROM locations WHERE online = 1 ORDER BY area LIMIT 17").toArray();
+    const cursor: Record<string, number> = Object.fromEntries(Object.entries(cursors).slice(-64).map(([k, v]) => [k, adminCursor(v)]));
+    cursor.world = global.cursor;
+    const events = global.events.map(e => ({ ...e, key: `world:${e.id}` }));
+    const unavailable: string[] = [];
+    let more = global.more;
+    await Promise.all(locations.slice(0, 16).map(async ({ area }) => {
+      try {
+        const batch = await areaStub(this.env, area).adminEvents(adminCursor(cursors[`area:${area}`]), account);
+        cursor[`area:${area}`] = batch.cursor;
+        more ||= batch.more;
+        events.push(...batch.events.map(e => ({ ...e, area, place: getArea(area)?.name ?? area, key: `${area}:${e.id}` })));
+      } catch { unavailable.push(area); }
+    }));
+    this.requireAdmin(token);
+    return { events: events.sort((a, b) => (a.at ?? 0) - (b.at ?? 0) || a.key.localeCompare(b.key)), cursor, more, unavailable, limited: locations.length > 16 };
   }
 
   /** Somewhere new to navigate to, or nowhere: whoever may know where they are is told. */
