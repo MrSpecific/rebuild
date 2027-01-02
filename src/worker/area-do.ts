@@ -1,6 +1,8 @@
 import { NoaaTides, TIDE_REFRESH_MS } from "../data/tides";
 import { repairBonesWeight } from "../engine/corpse-weights";
 import { CHARACTER_RECOVERIES } from "./character-recoveries";
+import { adminCursor, type AdminEvent } from "./admin-data";
+import { pronounLine } from "../engine/pronouns";
 import { recoveredProgress } from "../engine/character-recovery";
 import { rebalanceItemWeight } from "../engine/item-weights";
 import { rebalanceBeverage, repairWaterName } from "../engine/beverage-balance";
@@ -169,10 +171,11 @@ export class AreaDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS character_checkpoints (seq INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, at INTEGER NOT NULL, reason TEXT NOT NULL, bundle TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS character_checkpoints_player ON character_checkpoints(player, seq);
       CREATE TABLE IF NOT EXISTS character_departures (player TEXT PRIMARY KEY, destination TEXT NOT NULL, at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, type TEXT, actor TEXT, target TEXT, text TEXT, data TEXT);
+      CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, type TEXT, actor TEXT, target TEXT, text TEXT, data TEXT, recorded_at INTEGER);
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS gm_log (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, player TEXT, request TEXT, response TEXT, applied TEXT, usd REAL);
     `);
+    if (!this.sql.exec<{ name: string }>("PRAGMA table_info(events)").toArray().some(c => c.name === "recorded_at")) this.sql.exec("ALTER TABLE events ADD COLUMN recorded_at INTEGER");
   }
 
   // ---------- Loading and saving ----------
@@ -418,8 +421,8 @@ export class AreaDO extends DurableObject<Env> {
       this.sql.exec("INSERT INTO meta VALUES ('state', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify(s.meta()));
       for (const ev of events) {
         this.sql.exec(
-          "INSERT INTO events (at, type, actor, target, text, data) VALUES (?, ?, ?, ?, ?, ?)",
-          ev.at, ev.type, ev.actor ?? null, ev.target ?? null, ev.text, ev.data ? JSON.stringify(ev.data) : null,
+          "INSERT INTO events (at, type, actor, target, text, data, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          ev.at, ev.type, ev.actor ?? null, ev.target ?? null, ev.text, ev.data ? JSON.stringify(ev.data) : null, now,
         );
       }
       if (events.length) {
@@ -458,8 +461,58 @@ export class AreaDO extends DurableObject<Env> {
 
   // ---------- Sockets ----------
 
-  disconnectAccount(name: string): void {
-    for (const ws of this.sockets().get(`p:${name}`) ?? []) ws.close(4003, "Password changed. Please sign in again.");
+  private revokedSockets = new WeakSet<WebSocket>();
+  disconnectAccount(name: string, reason = "Password changed. Please sign in again."): void {
+    for (const ws of this.sockets().get(`p:${name}`) ?? []) {
+      this.revokedSockets.add(ws);
+      this.signedIn.delete(ws);
+      ws.close(4003, reason);
+    }
+  }
+
+  /** Internal RPC only. The World checks the admin session before requesting these projections. No simulation ticks. */
+  adminCharacter(account: string) {
+    const id = `p:${account}`;
+    const saved = <T>(query: string, ...bindings: string[]): T[] => this.sql.exec<{ data: string }>(query, ...bindings).toArray().map(r => JSON.parse(r.data) as T);
+    const p = this.state ? this.state.get(id) : saved<Entity>("SELECT data FROM entities WHERE id = ?", id)[0];
+    if (!p?.player || !p.loc.area) return null;
+    let held: Entity[] = [];
+    if (this.state) {
+      const pending = [id], seen = new Set<string>();
+      while (pending.length && held.length < 500) {
+        const owner = pending.shift()!;
+        if (seen.has(owner)) continue;
+        seen.add(owner);
+        for (const e of this.state.contents(owner)) { held.push(e); pending.push(e.id); if (held.length >= 500) break; }
+      }
+    } else held = saved<Entity>(`WITH RECURSIVE held(id, data) AS (
+      SELECT id, data FROM entities WHERE json_extract(data, '$.loc.in') = ?
+      UNION ALL SELECT e.id, e.data FROM entities e JOIN held h ON json_extract(e.data, '$.loc.in') = h.id
+      ) SELECT data FROM held LIMIT 500`, id);
+    const eq = p.equipment ?? {}, equipped = new Set([eq.weapon, eq.offhand, eq.armor, ...Object.values(eq.gear ?? {})]);
+    const names = new Map(held.map(e => [e.id, e.name])), config = setup(this.env);
+    return {
+      name: p.name, appearance: p.desc, pronouns: pronounLine(p), level: levelFor({ config }, p.player.xp), xp: p.player.xp,
+      connected: (this.sockets().get(id) ?? []).some(ws => ws.readyState === 1),
+      lastActive: p.player.activeAt === undefined ? null : p.player.activeAt / config.time.scale,
+      stats: p.stats ? { hp: p.stats.hp, maxHp: p.stats.maxHp, str: p.stats.str, agi: p.stats.agi, end: p.stats.end, wits: p.stats.wits } : null,
+      needs: p.needs ? { hunger: p.needs.hunger, thirst: p.needs.thirst, energy: p.needs.energy ?? 100 } : null,
+      state: p.conditions?.dead ? "Dead" : p.conditions?.unconsciousUntil && p.conditions.unconsciousUntil > gameNow(config) ? "Unconscious" : p.conditions?.resting ?? "Awake",
+      skills: Object.entries(p.skills ?? {}).map(([name, skill]) => ({ name, xp: skill.xp })),
+      inventory: held.filter(e => e.kind === "item").map(e => ({ name: e.name, quantity: e.item?.qty ?? 1, weight: e.item?.weight ?? 0,
+        equipped: equipped.has(e.id), container: e.loc.in === id ? null : names.get(e.loc.in ?? "") ?? "Container" })),
+      inventoryLimited: held.length >= 500,
+    };
+  }
+  adminEvents(after = 0, account = "") {
+    after = adminCursor(after);
+    const actor = account ? `p:${account}` : "";
+    const rows = this.sql.exec<AdminEvent & Record<string, SqlStorageValue>>(`SELECT seq AS id, recorded_at AS at, type, actor, target, text FROM events
+      WHERE seq > ? AND (? = '' OR actor = ? OR target = ?) AND (actor LIKE 'p:%' OR target LIKE 'p:%')
+      ORDER BY seq ${after ? "ASC" : "DESC"} LIMIT 26`, after, actor, actor, actor).toArray();
+    const events = rows.slice(0, 25);
+    if (!after) events.reverse();
+    return { events, cursor: events.at(-1)?.id ?? after, more: !!after && rows.length > 25 };
   }
 
   private sockets(): Map<string, WebSocket[]> {
@@ -1202,7 +1255,7 @@ export class AreaDO extends DurableObject<Env> {
       else this.signedIn.set(ws, last);
       throw err;
     }
-    if (!ok) { this.signedIn.delete(ws); ws.close(4003, "Please sign in again."); }
+    if (!ok) { this.revokedSockets.add(ws); this.signedIn.delete(ws); ws.close(4003, "Please sign in again."); }
     return ok;
   }
 
@@ -1225,11 +1278,13 @@ export class AreaDO extends DurableObject<Env> {
   }
 
   private async take(ws: WebSocket, a: Attachment, id: string, message: string | ArrayBuffer): Promise<{ rest: Promise<unknown> } | undefined> {
+    if (this.revokedSockets.has(ws)) return;
     // Commands mustn't wait on the World object: what was known a few seconds ago will do, while it's looked at again.
     const checked = this.signedIn.get(ws);
     if (checked === undefined) { if (!await this.checkSignIn(ws, a)) return; }
     else if (Date.now() - checked > SIGN_IN_FRESH_MS) this.later("sign-in check", this.checkSignIn(ws, a));
     const s = await this.load();
+    if (this.revokedSockets.has(ws)) return;
     this.later("refresh", this.refresh());
     let line = typeof message === "string" ? message : new TextDecoder().decode(message), n: number | undefined;
     try {
@@ -1249,6 +1304,7 @@ export class AreaDO extends DurableObject<Env> {
     if (/^\s*(?:intel|strategy)\b/i.test(line)) this.setFlags(await steady(() => worldStub(this.env).flags(s.area.id)));
     const going = this.departing.get(id);
     if (going) await going;
+    if (this.revokedSockets.has(ws)) return;
     const p = s.get(id);
     if (!p) {
       // Gone next door: their page sends again there whatever it has had no answer to.
@@ -1397,6 +1453,7 @@ export class AreaDO extends DurableObject<Env> {
     const stillHere = (this.sockets().get(id) ?? []).some((x) => x !== ws && x.readyState === WebSocket.OPEN);
     const p = s.get(id);
     if (stillHere || !p) return;
+    this.later("connection activity", Promise.resolve().then(() => worldStub(this.env).connectionChanged(a.name, s.area.id, false)));
     if (left) await this.leave(p);
     else if (p.player?.online && p.attrs?.transitAt === undefined) await this.dropped(p); // in transit: an old connection from the last time they were here
   }

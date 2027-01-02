@@ -6,6 +6,7 @@ import { areaStub, worldStub, type Env } from "./shared";
 import { steady } from "./steady";
 import { SESSION_DAYS } from "./world-do";
 import { emailReady } from "./email";
+import { adminHttp } from "./admin-http";
 
 export { AreaDO } from "./area-do";
 export { WorldDO } from "./world-do";
@@ -41,6 +42,7 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const world = worldStub(env);
+    if (url.pathname.startsWith("/api/admin/")) return adminHttp(req, env, cookieToken(req));
 
     const accountAction = ({ "/api/login": "login", "/api/password-reset/request": "recovery", "/api/password-reset/confirm": "reset", "/api/email/verify": "verify", "/api/email/resend": "recovery" } as Record<string, string>)[url.pathname];
     if (accountAction && req.method === "POST") {

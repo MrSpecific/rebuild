@@ -106,7 +106,7 @@ export function xpForLevel(cfg: AreaState["config"], level: number): number {
   const n = Math.max(0, level - 1);
   return n * cfg.xp.perLevel + n * (n - 1) / 2 * cfg.xp.stepGrowth;
 }
-export function levelFor(s: AreaState, xp: number): number {
+export function levelFor(s: Pick<AreaState, "config">, xp: number): number {
   const { perLevel: a, stepGrowth: g } = s.config.xp;
   if (!(xp > 0)) return 1;
   if (!g) return 1 + Math.floor(xp / a);
