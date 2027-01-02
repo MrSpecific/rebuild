@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { conditions, exposure } from "../src/engine/conditions";
 import { HOUR, withConfig } from "../src/engine/config";
 import { handle, initArea, login, newPlayer } from "../src/engine/engine";
@@ -47,11 +47,20 @@ function finds(sky: WeatherReport["condition"], now = NOON, g = ground()) {
 }
 
 describe("weather and the hour", () => {
-  it("bad weather and darkness make searching harder, though never hopeless", () => {
-    const fair = finds("clear"), deep = finds("snow", NOON, ground({ snowCm: 40 })), night = finds("cloudy", NIGHT);
-    expect(deep).toBeLessThan(fair - 0.1);
-    expect(night).toBeLessThan(fair - 0.1);
-    expect(finds("storm", NIGHT, ground({ snowCm: 40 }))).toBeGreaterThan(0.25);
+  describe("searching", () => {
+    let fair: number;
+    // Keep all 1,200 seeded searches, but budget each weather case separately.
+    // One combined test could exceed its timeout during parallel whole-world scans.
+    beforeAll(() => { fair = finds("clear"); });
+    it("deep snow makes searching harder", () => {
+      expect(finds("snow", NOON, ground({ snowCm: 40 }))).toBeLessThan(fair - 0.1);
+    });
+    it("darkness makes searching harder", () => {
+      expect(finds("cloudy", NIGHT)).toBeLessThan(fair - 0.1);
+    });
+    it("a storm, darkness, and deep snow still leave a chance to find supplies", () => {
+      expect(finds("storm", NIGHT, ground({ snowCm: 40 }))).toBeGreaterThan(0.25);
+    });
   });
 
   it("rain, fog and night hide you; snow underfoot and your own light give you away", () => {
