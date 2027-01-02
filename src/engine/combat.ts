@@ -31,6 +31,7 @@ import { battleBlow, battleTurn, inBattle } from "./battles";
 import { calledTarget, isPerson, paceOf, spoilIntent, squadTurn, squareUp, SQUADS } from "./squads";
 import { drillOf, threatOf } from "./threat";
 import { isAnimal } from "./world-actions";
+import { workCooldown, type WorkCooldown } from "./work-cooldowns";
 import { SOCIAL_RULES, attitudeOf, moralsOf, onAssault, onKilled, relationship, responseOf } from "./relationships";
 import { beat, t } from "./markup";
 import { armorNote, closeInLine, deathLine, fadingLine, hitLine, knockoutLine, missLine, parryLine, turnLine, type Blow } from "./fight-lines";
@@ -159,8 +160,8 @@ function needsPenalty(state: AreaState, e: Entity): number {
   return p;
 }
 
-/** Real ms until a player can attack again, and why (for the web UI's cooldown bar). */
-export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: number): { ms: number; total: number; why: "" | "recovering" | "switching" | "stunned" | "searching" | "travelling" | "working" } {
+/** Current real-time cooldown for the web UI; work pacing does not block unrelated actions. */
+export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: number): { ms: number; total: number; why: "" | "recovering" | "switching" | "stunned" | "searching" | "travelling" | "working" | WorkCooldown["why"] } {
   const cc = state.config.combat;
   const trip = tripOf(state, e);
   if (trip && trip.until > realNow) return { ms: trip.until - realNow, total: trip.total, why: staysPut(trip) ? "working" : "travelling" };
@@ -174,7 +175,8 @@ export function readyIn(state: AreaState, e: Entity, realNow: number, gameNow: n
   if (stun > Math.max(swing, change?.ms ?? 0)) return { ms: Math.ceil(stun), total: Math.max(Math.ceil(stun), cc.stunSeconds * 1000), why: "stunned" };
   if (change && change.ms >= swing) return { ms: change.ms, total: change.total, why: "switching" };
   if (swing > 0) return { ms: swing, total: recovery, why: "recovering" };
-  return { ms: 0, total: 0, why: "" };
+  // Combat recovery takes priority; digging/building only pace another stroke of that work.
+  return workCooldown(e, realNow) ?? { ms: 0, total: 0, why: "" };
 }
 
 /** A move made before the last one is finished waits its turn (the host runs it when they've recovered). Undefined if they're ready now. */

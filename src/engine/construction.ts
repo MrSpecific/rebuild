@@ -14,8 +14,9 @@ import { planSupplies } from "./supplies";
 import { baseSurface } from "./surfaces";
 import { isRide } from "./transport";
 import type { Entity } from "./types";
+import { WORK_INTERVAL_MS } from "./work-cooldowns";
 
-export const CONSTRUCTION = { energy: 6, intervalMs: 6000, maxSites: 4, maxRooms: 6 };
+export const CONSTRUCTION = { energy: 6, intervalMs: WORK_INTERVAL_MS.building, maxSites: 4, maxRooms: 6 };
 export const constructionSites = (s: AreaState) => s.here().filter(e => !!e.construction);
 export const managesBuilding = (me: Entity, site: Entity) => site.construction?.owner === me.id || !!site.construction?.group && site.construction.group === me.player?.group;
 export const buildingMaterial = (q: string): BuildingMaterial | undefined => (Object.keys(BUILDING_PLANS) as BuildingMaterial[]).find(key => BUILDING_PLANS[key].words.includes(q.toLowerCase().replace(/^(a|an|the)\s+/, "")));

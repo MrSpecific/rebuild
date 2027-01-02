@@ -14,8 +14,9 @@ import { AreaState, Out, isAwake, isBody, newId } from "./state";
 import { canSee } from "./stealth";
 import { baseSurface } from "./surfaces";
 import type { Entity } from "./types";
+import { WORK_INTERVAL_MS } from "./work-cooldowns";
 
-export const DIGGING = { energy: 4, intervalMs: 4000, maxSites: 16, findInterval: HOUR, findChance: 0.35, cacheChance: 0.025 };
+export const DIGGING = { energy: 4, intervalMs: WORK_INTERVAL_MS.digging, maxSites: 16, findInterval: HOUR, findChance: 0.35, cacheChance: 0.025 };
 
 export function diggingGround(s: AreaState): { name: string; effort: number; hard: boolean } | undefined {
   const surface = baseSurface(s.area);

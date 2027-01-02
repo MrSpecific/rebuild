@@ -180,7 +180,7 @@
   #cool.stunned { background: var(--bad); }
   #cool.switching, #cool.reloading { background: var(--accent); }
   #cool.searching { background: var(--c-exits); }
-  #cool.travelling, #cool.working { background: var(--accent); }
+  #cool.travelling, #cool.working, #cool.digging, #cool.building { background: var(--accent); }
   #picker { position: absolute; left: 1.6rem; bottom: 100%; max-height: 40vh; overflow-y: auto; min-width: 18rem;
     background: var(--panel); border: 1px solid var(--line); border-bottom: 0; z-index: 4; display: none; }
   #picker.open { display: block; }
@@ -1538,7 +1538,7 @@
     return `<span class="${key}" title="${label}: ${Math.round(good)}%${recovering ? " — recovering" : ""}">${icon(ic)}<span class="vlbl">${word}</span>${num ? ` ${num}` : ""} <span class="bar ${cls}${recovering ? " recovering" : ""}" role="progressbar" aria-label="${word}${recovering ? ", recovering" : ""}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(good)}"><i style="width:${good}%"></i></span>${recovering ? '<span class="recovery-label">↑ recovering</span>' : ""}</span>`;
   }
 
-  // A bar over the input: it drains until you can attack again, and fills as you travel until you get there.
+  // A bar over the input: recovery drains; travel and manual work fill as they progress.
   let coolUntil = 0, coolTotal = 0, coolWhy = "", coolRaf = 0;
   function cooldown(ms, total, why) {
     coolUntil = Date.now() + ms;
@@ -1559,10 +1559,11 @@
       return;
     }
     form.classList.add("cooling");
-    const named = ["searching", "switching", "reloading", "travelling", "working"].includes(coolWhy);
+    const manualWork = ["digging", "building"].includes(coolWhy);
+    const named = manualWork || ["searching", "switching", "reloading", "travelling", "working"].includes(coolWhy);
     bar.className = coolWhy === "stunned" ? "stunned" : named ? coolWhy : "";
     const share = Math.min(1, left / coolTotal);
-    bar.style.width = `${(travelling ? 1 - share : share) * 100}%`;
+    bar.style.width = `${(travelling || manualWork ? 1 - share : share) * 100}%`;
     const seconds = Math.ceil(left / 1000);
     const remaining = left >= 60_000 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : `${(left / 1000).toFixed(1)}s`;
     text.textContent = `${coolWhy === "stunned" ? "dazed" : named ? coolWhy : "recovering"} ${remaining}`;
@@ -1986,8 +1987,8 @@
       : c.combatVisible(!!latestActionStatus?.panel?.fight?.foes?.length) && c.chosen ? "Choose another target to attack." : "";
   }
   const heldBy = (s) => (s.panel?.fight?.foes ?? []).filter((f) => f.held === "you").map((f) => f.id);
-  /** What holds the action buttons back: being on your way somewhere doesn't. */
-  const holdUp = (s) => (["travelling", "working"].includes(s.readyWhy) ? [0, ""] : [s.readyInMs, s.readyWhy]);
+  /** Travel and manual-work pacing do not hold back unrelated action buttons. */
+  const holdUp = (s) => (["travelling", "working", "digging", "building"].includes(s.readyWhy) ? [0, ""] : [s.readyInMs, s.readyWhy]);
   function sendAction(action) {
     if (!action) return;
     // Pressing harder while there's no answer doesn't make it happen twice.

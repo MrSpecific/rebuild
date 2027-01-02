@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { spotCaches } from "../src/engine/bases";
-import { makeCorpse } from "../src/engine/combat";
+import { makeCorpse, readyIn } from "../src/engine/combat";
 import { apparent, runCommand } from "../src/engine/commands";
 import { HOUR, withConfig } from "../src/engine/config";
 import { disposalWater } from "../src/engine/corpse-disposal";
@@ -42,6 +42,26 @@ function setup(surface: AreaDef["surface"] = "sand", water = true) {
 }
 
 describe("digging in shared ground", () => {
+  it("reports a three-second stroke cooldown that matches when digging is accepted again", () => {
+    const { s, me, run, give } = setup();
+    run("dig grave");
+    expect(readyIn(s, me, NOW + 5000, NOW).ms).toBe(0);
+    give("shovel"); run("dig grave");
+    const at = Number(me.attrs!.dugAt), site = earthSites(s, me)[0]!, work = site.excavation!.work;
+    expect(DIGGING.intervalMs).toBe(3000);
+    expect(readyIn(s, me, at, NOW)).toEqual({ ms: 3000, total: 3000, why: "digging" });
+    // The saved timestamp also gives an accurate bar after reconnecting.
+    const saved = structuredClone(me);
+    expect(readyIn(s, saved, at + 1500, NOW)).toEqual({ ms: 1500, total: 3000, why: "digging" });
+    runCommand(s, me, `dig #${site.id}`, { now: NOW, realNow: at + 2999 });
+    expect(site.excavation!.work).toBe(work); expect(me.attrs!.dugAt).toBe(at);
+    expect(readyIn(s, me, at + 3000, NOW).ms).toBe(0);
+    runCommand(s, me, `dig #${site.id}`, { now: NOW, realNow: at + 3000 });
+    expect(site.excavation!.work).toBeGreaterThan(work);
+    expect(readyIn(s, me, at + 3000, NOW).ms).toBe(3000);
+    me.conditions = { ...me.conditions, stunnedUntil: NOW + 2 * s.config.time.scale * 1000 };
+    expect(readyIn(s, me, at + 3000, NOW).why).toBe("stunned");
+  });
   it("requires tools, persists work, and finishes sand faster than soil or paving", () => {
     const totals: number[] = [];
     for (const surface of ["sand", "dirt", "pavement"] as const) {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { baseHere, stashLock } from "../src/engine/bases";
 import { shelterHere, workbenchHere } from "../src/engine/building";
 import { runCommand } from "../src/engine/commands";
+import { readyIn } from "../src/engine/combat";
 import { HOUR, withConfig } from "../src/engine/config";
 import { BUILDING_PLANS, CONSTRUCTION_STOCK, type BuildingMaterial } from "../src/engine/construction-catalog";
 import { CONSTRUCTION, constructionSites, currentBuildingStage } from "../src/engine/construction";
@@ -56,6 +57,21 @@ function setup() {
 const groundUnits = (s: AreaState, id: string) => s.here().filter(e => e.template === id).reduce((n, e) => n + (e.item?.qty ?? 1), 0);
 
 describe("permanent building projects", () => {
+  it("reports a four-second cooldown only for successful building work", () => {
+    const { s, me, run, start, supply } = setup(), site = start();
+    run(`build work #${site.id}`);
+    expect(me.attrs?.buildingWorkedAt).toBeUndefined();
+    supply(site); run(`build work #${site.id}`);
+    const at = Number(me.attrs!.buildingWorkedAt), work = site.construction!.phase!.work;
+    expect(CONSTRUCTION.intervalMs).toBe(4000);
+    expect(readyIn(s, me, at, NOW)).toEqual({ ms: 4000, total: 4000, why: "building" });
+    expect(readyIn(s, structuredClone(me), at + 2500, NOW)).toEqual({ ms: 1500, total: 4000, why: "building" });
+    runCommand(s, me, `build work #${site.id}`, { now: NOW, realNow: at + 3999 });
+    expect(site.construction!.phase!.work).toBe(work); expect(me.attrs!.buildingWorkedAt).toBe(at);
+    expect(readyIn(s, me, at + 4000, NOW).ms).toBe(0);
+    expect(plain(runCommand(s, me, `build work #${site.id}`, { now: NOW, realNow: at + 4000 }).messages.map(m => m.text).join("\n"))).toContain("You work on");
+    expect(me.attrs!.buildingWorkedAt).toBe(at + 4000);
+  });
   it.each(Object.keys(BUILDING_PLANS) as BuildingMaterial[])("builds a %s structure through supplied stages and provides shelter only when finished", material => {
     const { s, me, run, start, supply, finish } = setup();
     const site = start(material);
