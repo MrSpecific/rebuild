@@ -29,7 +29,7 @@ function setup() {
   const env = { WebSocket: Socket, Date, Math, setTimeout, clearTimeout, setInterval, clearInterval,
     ws: undefined, retry: 0, closing: false, moving: false, blip: false, held: [], sentAt: 100000, HOLD_MS: 8000,
     waitingFor: 0, pending: null, coolWhy: "", coolUntil: 0,
-    input: {}, adminReady: false, lastEcho: "", $: node, window: { addEventListener: (k, f) => windowEvents[k] = f },
+    navigator: { onLine: true }, input: {}, adminReady: false, lastEcho: "", $: node, window: { addEventListener: (k, f) => windowEvents[k] = f },
     document: { hidden: false, addEventListener: (k, f) => documentEvents[k] = f },
     location: { protocol: "https:", host: "game.test", reload: vi.fn() }, sessionStorage: { setItem: vi.fn() },
     fetch: vi.fn(async () => ({ ok: true, json: async () => ({ ok: true }) })),
@@ -44,6 +44,20 @@ function setup() {
 }
 
 describe("browser connection recovery", () => {
+  it("says why it can't get in, waits longer each time, and passes that on once it's back", async () => {
+    const h = setup(); h.first.drop();
+    // Each try goes unanswered: the site is up, the place isn't letting anybody in.
+    await vi.advanceTimersByTimeAsync(45000);
+    expect(h.node("bannerText").textContent).toContain("the place you're in doesn't");
+    const tried = h.sockets.length;
+    expect(tried).toBeLessThan(6);
+    expect(decodeURIComponent(h.sockets.at(-1).url)).toMatch(/trouble=\d+ s, \d failed tries: cut off, code 1006, no answer in 6s, .*no answer in 12s/);
+    while (h.sockets.at(-1).readyState !== 0) await vi.advanceTimersByTimeAsync(500);
+    h.sockets.at(-1).open();
+    h.sockets.at(-1).drop(); await vi.advanceTimersByTimeAsync(8000);
+    expect(h.sockets.at(-1).url).not.toContain("trouble=");
+  });
+
   it("opens only one replacement when moved and close arrive in the same turn", () => {
     const h = setup(); h.first.message({ type: "moved" }); h.first.drop(4000);
     vi.advanceTimersByTime(1);

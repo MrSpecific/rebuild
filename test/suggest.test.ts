@@ -213,3 +213,18 @@ describe("who and what is offered", () => {
     expect([...new Set(Object.values(verbTargets()))].filter((k) => !t[k] && !later.has(k))).toEqual([]);
   });
 });
+
+it("works out a pack with hundreds of loose rounds without looking each one up", () => {
+  const { s, me, spawn } = yard();
+  for (let i = 0; i < 240; i++) for (const t of ["ammo_9mm", "trail_pistol"]) Object.assign(spawn(t), { loc: { in: me.id } });
+  let looked = 0;
+  const find = AreaState.prototype.find;
+  AreaState.prototype.find = function (...a) { looked++; return find.apply(this, a); };
+  try {
+    const t = pickerTargets(s, me, NOW), pistols = s.contents(me.id).filter((e) => e.template === "trail_pistol");
+    expect(looked).toBeLessThan(500); // it was tens of thousands, and eleven seconds a command on the live site
+    // And a name that starts with a number can still be counted past ten.
+    expect(s.find("11th 10mm trail pistol", pistols)).toBe(pistols[10]);
+    expect(Object.values(t).flat().length).toBeGreaterThan(0);
+  } finally { AreaState.prototype.find = find; }
+});

@@ -29,7 +29,7 @@ export class ActionControls {
     this.lined = false;
     /** Swings and the like we've started the clock on before hearing back. */
     this.guesses = new Unanswered(4000);
-    this.aims = new Unanswered(4000);
+    this.aims = new Unanswered(10000); // as long as the page goes on trying to send it
     /** Whoever Attack is being held down on. */
     this.holdingOn = undefined;
   }
@@ -45,7 +45,7 @@ export class ActionControls {
   pending() { this.busy = !this.guesses.size; }
   connection(connected) {
     this.connected = connected;
-    if (!connected) { this.fresh = false; this.busy = false; this.guesses.clear(); this.aims.clear(); this.holdingOn = undefined; }
+    if (!connected) { this.fresh = false; this.busy = false; this.guesses.clear(); this.holdingOn = undefined; }
   }
   /** What's in your hands and the ways to use it, how your aim is coming on, and who you've got hold of. */
   arm(strike, holding = [], now = Date.now(), did = undefined) {
@@ -158,7 +158,7 @@ export class ActionControls {
   /** How steady your aim on whoever's chosen is, from 0 to 1; undefined when you aren't aiming at them. */
   steadiness(now = Date.now()) {
     const a = this.aimed;
-    if (!a || !this.selected || a.target !== this.selected || now > a.until) return undefined;
+    if (!a || !this.selected || a.target !== this.selected || this.connected && now > a.until) return undefined;
     return a.total > 0 ? Math.max(0, Math.min(1, 1 - (a.steadyAt - now) / a.total)) : 1;
   }
   /** Who pressing Aim would be for: whoever's chosen, or the only one there is. */
@@ -169,12 +169,14 @@ export class ActionControls {
   aim(now = Date.now()) {
     const target = this.aimTarget();
     if (!target || !this.strike || this.blocked(false, now)) return undefined;
+    // Still on its way: pressing again is impatience, not a change of mind.
+    if (this.aims.size && this.steadiness(now) !== undefined) return undefined;
     this.busy = true;
     this.select(target.id);
     const settling = this.steadiness(now) !== undefined, ms = this.strike.aimMs;
     if (ms > 0) {
       const steadyAt = now + this.remaining(now) + ms;
-      this.aimed = settling ? undefined : { target: target.id, total: ms, steadyAt, until: steadyAt + 4000 };
+      this.aimed = settling ? undefined : { target: target.id, total: ms, steadyAt, until: steadyAt + 10000 };
       this.aims.add({}, now);
     }
     return settling ? { line: "aim off", label: "Stop aiming" } : { line: `aim #${target.id}`, label: `Aim at ${target.name}` };

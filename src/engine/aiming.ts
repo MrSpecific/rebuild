@@ -34,6 +34,8 @@ export interface Aim {
   /** Real time it began to settle, and how long that takes. */
   from: number;
   ms: number;
+  /** Real time it's good until, when that's been put back (`holdAim`). */
+  until?: number;
 }
 
 /** What's in their hands, or "" for fists. */
@@ -42,10 +44,20 @@ export const inHand = (s: AreaState, e: Entity): string => {
   return w?.weapon && w.loc.in === e.id ? w.id : "";
 };
 
+const goodUntil = (s: AreaState, a: Aim): number => Math.max(a.until ?? 0, a.from + a.ms + s.config.combat.aim.holdMs);
+
+/** They're back after losing their connection: an aim that stood when it went is as good as new, however long they were gone. */
+export function holdAim(s: AreaState, e: Entity, since: number, realNow: number): void {
+  const a = e.attrs?.aim as Aim | undefined;
+  if (!a || !aimOf(s, e, since)) return;
+  a.until = Math.max(goodUntil(s, a), realNow + s.config.combat.aim.holdMs);
+  s.touch(e);
+}
+
 /** The aim they have now, if it still stands. */
 export function aimOf(s: AreaState, e: Entity, realNow: number): Aim | undefined {
   const a = e.attrs?.aim as Aim | undefined;
-  if (!a || a.area !== s.area.id || realNow > a.from + a.ms + s.config.combat.aim.holdMs) return undefined;
+  if (!a || a.area !== s.area.id || realNow > goodUntil(s, a)) return undefined;
   if (a.by && s.get(a.by)?.loc.in !== e.id && !atHand(s, e).some((i) => i.id === a.by)) return undefined;
   if (a.target && s.get(a.target)?.loc.area !== s.area.id) return undefined;
   return a;
@@ -158,5 +170,5 @@ export function aimView(s: AreaState, me: Entity, realNow: number): AimView | un
   const a = aimOf(s, me, realNow);
   if (!a) return undefined;
   const ends = a.from + a.ms;
-  return { target: a.target, dir: a.dir, ms: Math.max(0, ends - realNow), total: a.ms, holdMs: Math.max(0, ends + s.config.combat.aim.holdMs - realNow) };
+  return { target: a.target, dir: a.dir, ms: Math.max(0, ends - realNow), total: a.ms, holdMs: Math.max(0, goodUntil(s, a) - realNow) };
 }

@@ -2349,6 +2349,13 @@
   let quietTimer = 0, steadyTimer = 0, beat = 0;
   let connectionAttempt = 0, takenOver = false;
   let lastLine = 0; // the last line we had
+  // Why we aren't connected, in words for the banner, and for the game to note once we're back.
+  let lostAt = 0, tries = 0, whyLost = "", whys = [];
+  function trouble(why) {
+    whyLost = why;
+    if (!whys.includes(why) && whys.length < 5) whys.push(why);
+  }
+  const troubles = () => tries < 3 && Date.now() - lostAt < 10000 ? "" : `${Math.round((Date.now() - lostAt) / 1000)} s, ${tries} failed tries: ${whys.join(", ")}`;
   // Every command stays here until the game says it's been done. Whatever is still here when a connection opens is sent
   // again: the server knows this page and the number of the last one it did, so none is done twice (area-do.ts).
   const PAGE = Math.random().toString(36).slice(2) + Date.now().toString(36), ANSWER_MS = 2500, STILL_THERE_MS = 3000;
@@ -2372,7 +2379,7 @@
     if (listening) return;
     listening = true;
     clearTimeout(beat);
-    beat = setTimeout(() => ping(sock, STILL_THERE_MS), ANSWER_MS);
+    beat = setTimeout(() => ping(sock, retry ? PONG_MS : STILL_THERE_MS), ANSWER_MS); // cutting off a place that's only slow makes it slower
   }
   /** Connected: send again whatever has had no answer, unless the moment for it has passed. */
   function sendAgain() {
@@ -2432,7 +2439,7 @@
       if (blip) return;
       const s = Math.max(0, Math.ceil((at - Date.now()) / 1000));
       setConn("reconnecting", s ? `Retrying in ${s}s` : "Reconnecting");
-      banner(s ? `Connection lost. Trying again in ${s}s…` : "Connection lost. Reconnecting…", false);
+      banner(s ? `Connection lost${whyLost ? ` (${whyLost})` : ""}. Trying again in ${s}s…` : `Connection lost${whyLost ? ` (${whyLost})` : ""}. Reconnecting…`, false);
     };
     tick();
     countdown = setInterval(tick, 500);
@@ -2455,7 +2462,7 @@
       settle();
       held = [];
       setConn("reconnecting", "Reconnecting");
-      banner("Connection lost. Reconnecting…", false);
+      banner(`Connection lost${whyLost ? ` (${whyLost})` : ""}. Reconnecting…`, false);
     }, QUIET_MS);
   }
   /** Coming back to the page, or onto a network: phones cut the connection without saying so. */
@@ -2478,13 +2485,13 @@
   function ping(sock, wait = PONG_MS) {
     if (ws !== sock || !online()) return;
     try { sock.send("ping"); }
-    catch { sock.onclose({ code: 1006 }); try { sock.close(4005); } catch {} return; }
+    catch { sock.onclose({ code: 1006, why: "went quiet" }); try { sock.close(4005); } catch {} return; }
     const due = Date.now() + wait;
     clearTimeout(beat);
     beat = setTimeout(() => {
       if (ws !== sock) return;
       if (Date.now() - due > 1500) ping(sock); // the page was asleep, so the answer may be waiting too
-      else { sock.onclose({ code: 1006 }); try { sock.close(4005); } catch {} }
+      else { sock.onclose({ code: 1006, why: "went quiet" }); try { sock.close(4005); } catch {} }
     }, wait);
   }
 
@@ -2511,8 +2518,9 @@
     clearTimeout(retryTimer); clearInterval(countdown); clearTimeout(beat);
     const previous = ws, attempt = ++connectionAttempt;
     const proto = location.protocol === "https:" ? "wss" : "ws";
+    const lost = wasLost && lostAt ? troubles() : "";
     if (!moving && !blip) setConn(wasLost ? "reconnecting" : "connecting", wasLost ? "Reconnecting" : "Connecting");
-    const mine = ws = new WebSocket(`${proto}://${location.host}/ws?ahead&page=${PAGE}&try=${attempt}${adminReady ? "&admin" : ""}${unseen ? "&moved" : ""}${wasLost && lastLine ? `&back=${lastLine}` : ""}`);
+    const mine = ws = new WebSocket(`${proto}://${location.host}/ws?ahead&page=${PAGE}&try=${attempt}${adminReady ? "&admin" : ""}${unseen ? "&moved" : ""}${wasLost && lastLine ? `&back=${lastLine}` : ""}${lost ? `&trouble=${encodeURIComponent(lost)}` : ""}`);
     // Retire the old area connection even if its close frame has not arrived yet.
     if (previous && previous.readyState < WebSocket.CLOSING) try { previous.close(moving ? 4000 : 4005); } catch {}
     let opened = false, roomShown = false;
@@ -2520,7 +2528,9 @@
       if (ws !== mine || closing || takenOver) return;
       journalPanel?.lost(); connect(roomShown);
     };
-    const slow = setTimeout(() => { if (ws === mine) { mine.onclose({ code: 1006 }); mine.close(); } }, retry > 1 ? CONNECT_MS * 2 : CONNECT_MS); // a slow line gets longer
+    // A slow line, or a busy place, gets longer each time: giving up and knocking again only adds to its work.
+    const patience = CONNECT_MS * Math.min(4, Math.max(1, retry));
+    const slow = setTimeout(() => { if (ws === mine) { mine.onclose({ code: 1006, why: `no answer in ${patience / 1000}s` }); mine.close(); } }, patience);
     ws.onopen = () => {
       clearTimeout(slow);
       if (ws !== mine) return;
@@ -2534,6 +2544,7 @@
       setConn("online", "Online");
       banner(null);
       wasLost = false;
+      lostAt = tries = 0; whyLost = ""; whys = [];
     };
     ws.onmessage = (ev) => {
       if (ws !== mine) return;
@@ -2563,6 +2574,7 @@
       }
       if (m.type === "out") heard(m);
       else if (m.type === "status") standing(m, mineYet);
+      else if (m.type === "targets") { targets = m.targets; if (document.activeElement === input) renderPicker(); }
       else if (m.type === "hints") { commands = m.commands; verbs = m.verbs || {}; if (document.activeElement === input) renderPicker(); }
       else if (m.type === "error") { mapPanel?.navigation.failed(); shopPanel?.reply(m.text.replace(TAG_RE, "$3").trim()); print(m.text, "sys"); sheetNote(m.text); }
       else if (m.type === "map") { lastMap = m.view; mapPanel?.update(m.view); }
@@ -2609,12 +2621,18 @@
       clearTimeout(moveTimer);
       if (!wasLost) {
         wasLost = true;
+        lostAt = Date.now();
         hush();
       }
+      if (!opened) tries++;
+      trouble(ev.why ?? (navigator.onLine === false ? "no network" : opened ? `cut off, code ${ev.code}` : "couldn't get in"));
       moving = false;
       ws = null;
       // Turned away rather than cut off? A login that ran out won't get better by trying again.
-      if (!opened) fetch("/api/resume", { credentials: "same-origin" }).then((r) => r.ok ? r.json() : undefined).then((res) => {
+      if (!opened) fetch("/api/resume", { credentials: "same-origin" }).then((r) => {
+        if (wasLost && attempt === connectionAttempt) trouble(r.ok ? "the game answers, but the place you're in doesn't" : `the game answered with error ${r.status}`);
+        return r.ok ? r.json() : undefined;
+      }, () => { if (wasLost && attempt === connectionAttempt) trouble(navigator.onLine === false ? "no network" : "can't reach the game"); }).then((res) => {
         if (closing || takenOver || attempt !== connectionAttempt || !res || (res.ok !== false && res.needsRegion !== true)) return;
         closing = true;
         try { if (!res.ok) sessionStorage.setItem("rb_why", "Your login ran out. Sign in again."); } catch {}

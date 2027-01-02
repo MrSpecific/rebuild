@@ -27,6 +27,8 @@ import { WEATHER_REFRESH_MS, OpenMeteoWeather, proceduralHistory, proceduralWeat
 import { groundFrom, PRETEND, pretendSky, skyFlag, takeSky, type SkyHour } from "../engine/ground";
 import { advance, arrive, autoTurn, endOfTrip, gmTurn, handle, initArea, login, logout, newPlayer, runNext, shotAt, shotBack, tick, welcome } from "../engine/engine";
 import { campfireHere, smokeFrom, startAreaFire } from "../engine/fire";
+import { holdAim } from "../engine/aiming";
+import { still } from "../engine/suggest";
 import { commandWords, completionWords, exitsView, journeyWait, tradeView, pickerTargets, verbTargets, visitFriend } from "../engine/commands";
 import { mapView, travelView, placeCard, type World } from "../world/map";
 import { gazetteer } from "../world/known-as";
@@ -102,6 +104,10 @@ const KEPT_LINES = 60;
 const SKY_WAIT_MS = 800;
 /** Small changes (who somebody's watching, how long a lamp has burned) are written down together this often, not with every blow. */
 const SMALL_CHANGES_MS = 30_000;
+/** More things than this on them, and what there is to pick from is sent after the status, at most this often. */
+const HEAVY_PACK = 150, TARGETS_WAIT_MS = 400;
+/** A page can take this long to notice its connection has died, when nobody has told us. */
+const UNNOTICED_MS = 40_000;
 /** An empty place with a radio on in it looks up this often. Calls that reach it wake it at once. */
 const RADIO_WATCH_MS = 5 * 60_000;
 /** What they do next instead of a move that's waiting its turn. Anything else can be done while it waits. */
@@ -447,7 +453,7 @@ export class AreaDO extends DurableObject<Env> {
 
   private recentEvents(n = 20): GameEvent[] {
     return this.sql.exec<{ at: number; type: string; actor: string | null; target: string | null; text: string }>(
-      "SELECT at, type, actor, target, text FROM events WHERE type NOT IN ('goal', 'mood', 'login', 'logout') ORDER BY seq DESC LIMIT ?", n,
+      "SELECT at, type, actor, target, text FROM events WHERE type NOT IN ('goal', 'mood', 'login', 'logout', 'connection') ORDER BY seq DESC LIMIT ?", n,
     ).toArray().reverse().map((r) => ({ at: r.at, type: r.type as GameEvent["type"], actor: r.actor ?? undefined, target: r.target ?? undefined, text: r.text }));
   }
 
@@ -569,7 +575,7 @@ export class AreaDO extends DurableObject<Env> {
       actions: actionView(s, p, gameNow(s.config)), exits: exitsView(s, p), longJourney: isLongTrip(tripOf(s, p)), travel: travelView(this.worldNow(), s, p, Date.now()), journeyStop: !!s.area.journeyStop, auto: autoView(s, p, gameNow(s.config)),
       ...(() => {
         const r = readyIn(s, p, Date.now(), gameNow(s.config));
-        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why === "recovering" && reloading(p) ? "reloading" : r.why, journeyMs: journeyWait(s, p, Date.now()), ...this.newWords(p), ...this.newTargets(p), strike: strikeView(s, p, Date.now()), panel: panelView(s, p, gameNow(s.config), Date.now()), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
+        return { readyInMs: r.ms, readyTotalMs: r.total, readyWhy: r.why === "recovering" && reloading(p) ? "reloading" : r.why, journeyMs: journeyWait(s, p, Date.now()), ...this.newWords(p), ...this.newTargets(p), strike: strikeView(s, p, Date.now()), panel: panelView(still(s), p, gameNow(s.config), Date.now()), trade: tradeView(s, p, gameNow(s.config), Date.now()) };
       })(),
     };
   }
@@ -577,7 +583,24 @@ export class AreaDO extends DurableObject<Env> {
   /** What each player was last offered to pick from. A stall's list alone can be 30 KB, and most of what happens changes none of it. */
   private targetsSent = new Map<string, string>();
 
-  private newTargets(p: Entity): { targets?: ReturnType<typeof pickerTargets> } {
+  /** Players with a heavy pack whose list is on its way: working it out takes longer than all the rest, so it follows once things are quiet for a moment. */
+  private targetsDue = new Set<string>();
+
+  private newTargets(p: Entity, later = true): { targets?: ReturnType<typeof pickerTargets> } {
+    if (later && this.state!.held(p.id).length > HEAVY_PACK) {
+      if (this.targetsDue.has(p.id)) return {};
+      this.targetsDue.add(p.id);
+      setTimeout(() => {
+        this.targetsDue.delete(p.id);
+        const now = this.state?.get(p.id), socks = this.sockets().get(p.id);
+        if (!now || !socks) return;
+        try {
+          const { targets } = this.newTargets(now, false);
+          if (targets) for (const ws of socks) this.send(ws, { type: "targets", targets });
+        } catch (err) { console.error("targets failed", err); }
+      }, TARGETS_WAIT_MS);
+      return {};
+    }
     const targets = pickerTargets(this.state!, p, gameNow(this.state!.config)), text = JSON.stringify(targets);
     if (this.targetsSent.get(p.id) === text) return {};
     this.targetsSent.set(p.id, text);
@@ -1145,6 +1168,9 @@ export class AreaDO extends DurableObject<Env> {
     const seen = arriving && query.has("moved") && Date.now() - shown < SHOWN_MS;
     // The same page, back after losing its connection: it only needs what it missed.
     const back = arriving && p?.attrs?.transitAt === undefined && query.has("back");
+    if (arriving && p.attrs?.transitAt === undefined) holdAim(s, p, Number(p.attrs?.droppedAt ?? Date.now() - UNNOTICED_MS), Date.now());
+    const trouble = query.get("trouble")?.replace(/[^\w ,.:-]/g, "").slice(0, 160);
+    if (trouble) console.warn("connection trouble", { player: id, area: s.area.id, trouble });
     const missed = this.missed.get(id) ?? [];
     this.missed.delete(id);
     this.jobsSent.delete(id);
@@ -1190,6 +1216,7 @@ export class AreaDO extends DurableObject<Env> {
     } else if (arriving) out = this.comeIn(p, now);
     else out = login(s, id, now, Date.now());
     if (p.attrs) { delete p.attrs.transitAt; delete p.attrs.shownAt; delete p.attrs.droppedAt; }
+    if (trouble) out.events.push({ type: "connection", at: now, actor: id, text: `${p.name} got back in after connection trouble: ${trouble}` });
     s.touch(p);
     // They see where they are now. What the World knows follows; it isn't worth keeping them at the door for, or failing to connect over.
     this.later("arrival", this.process(out, id));

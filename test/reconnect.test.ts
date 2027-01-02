@@ -223,3 +223,24 @@ it("writes down what matters at once, and small changes together later", async (
   await h.say("x");
   expect(row().updatedAt).toBe(was + 2000);
 });
+
+it("keeps an aim through a drop, and notes what the page says went wrong", async () => {
+  const h = await setup(), s = h.inside().state, foe = s.spawn("raider", { area: s.area.id }, gameNow(s.config));
+  (h.me().attrs ??= {}).aim = { area: s.area.id, target: foe.id, by: "", from: T0, ms: 1000 };
+  vi.setSystemTime(T0 + 20_000); await h.drop(1006);
+  vi.setSystemTime(T0 + 45_000);
+  const sent = await h.connect("&back=1&trouble=25%20s%2C%203%20failed%20tries%3A%20no%20answer%20in%206s");
+  const status = sent.filter((m) => m.type === "status").at(-1) as unknown as { strike: { aim?: { target: string } } };
+  expect(status.strike.aim?.target).toBe(foe.id);
+  expect(h.server().adminEvents(0, "ana").events.map((e) => e.text).join()).toContain("3 failed tries: no answer in 6s");
+});
+
+it("doesn't keep a status waiting for what a heavy pack offers", async () => {
+  const h = await setup(), s = h.inside().state;
+  for (let i = 0; i < 160; i++) s.spawn("rag", { in: h.ana.id }, gameNow(s.config));
+  h.ana.ws.sent.length = 0;
+  await h.say("One."); await h.say("Two.");
+  expect(h.ana.ws.sent.filter((m) => m.type === "status").every((m) => !("targets" in m))).toBe(true);
+  await new Promise((r) => setTimeout(r, 600));
+  expect(h.ana.ws.sent.filter((m) => m.type === "targets")).toHaveLength(1);
+});

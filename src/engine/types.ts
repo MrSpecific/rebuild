@@ -933,7 +933,7 @@ export type EventType =
   | "equip" | "unequip" | "eat" | "drink" | "use"
   | "attack" | "miss" | "knockout" | "death" | "rout" | "wake" | "bind" | "free"
   | "spawn" | "despawn" | "decay" | "starve" | "group" | "pvp" | "craft"
-  | "login" | "logout" | "gm" | "admin" | "mood" | "goal" | "fire" | "deal" | "aid" | "power";
+  | "login" | "logout" | "connection" | "gm" | "admin" | "mood" | "goal" | "fire" | "deal" | "aid" | "power";
 
 /** Every state change is recorded as an event. The log is the area's memory. */
 export interface GameEvent {

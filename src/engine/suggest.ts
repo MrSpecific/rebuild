@@ -67,7 +67,7 @@ import { RESOURCES, resourcesOf } from "./scavenge";
 import { shiftOf, workAt } from "./shifts";
 import { NO_TARGET, SOCIALS } from "./socials";
 import { stackKey } from "./stacks";
-import { capitalize, isAlive, isAwake, isBody, AreaState } from "./state";
+import { capitalize, isAlive, isAwake, isBody, parseQuery, AreaState } from "./state";
 import { blockedBy, curesOf, hasStatus } from "./statuses";
 import { sneaking, stealthReady } from "./stealth";
 import { PHRASES, STYLE_VERBS, VERBS } from "./synonyms";
@@ -98,12 +98,16 @@ export type TargetKind = string;
 
 const ORDINAL_WORDS = ["", "", "second ", "third ", "fourth ", "fifth ", "sixth ", "seventh ", "eighth ", "ninth ", "tenth "];
 
+const nth = (n: number) => `${n}${[11, 12, 13].includes(n % 100) ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+
 interface Handle { fill: string; /** Which of those with its name it is. */ n: number }
 
 /** A list of things and how to type each so that it's found again among them all ("tall scarred raider", "second rag"). */
 class Pool {
   private counted = new Map<Entity, { base: string; n: number }>();
   private known = new Map<Entity, Handle | undefined>();
+  /** Everything here by each of its exact names, in the order `find` counts them. */
+  private named?: Map<string, Entity[]>;
   constructor(private s: AreaState, readonly list: Entity[]) {
     const seen = new Map<string, number>();
     for (const e of list) {
@@ -114,12 +118,28 @@ class Pool {
       this.counted.set(e, { base, n });
     }
   }
+  /** What `find` would come to on the exact name alone, which it tries first: looking each thing up in turn takes seconds in a full pack. */
+  private exactly(words: string): Entity | undefined {
+    if (!this.named) {
+      this.named = new Map();
+      const players = this.list.some((e) => e.kind === "player");
+      for (const e of players ? [...this.list].sort((a, b) => Number(b.kind === "player") - Number(a.kind === "player")) : this.list) {
+        const name = e.name.toLowerCase();
+        for (const k of new Set([name, name.replace(/^(a|an|the|some)\s+/, ""), ...(e.kind === "npc" ? [listName(e).toLowerCase()] : [])])) {
+          const all = this.named.get(k);
+          if (all) all.push(e); else this.named.set(k, [e]);
+        }
+      }
+    }
+    const { raw, nth } = parseQuery(words);
+    return this.named.get(raw)?.[nth - 1];
+  }
   /** Undefined when nothing typed would lead to it. Checked with the same `find` the commands use. */
   handle(e: Entity): Handle | undefined {
     if (this.known.has(e)) return this.known.get(e);
     const { base, n } = this.counted.get(e)!;
-    const ways = [`${ORDINAL_WORDS[n] ?? `${n}.`}${base}`, ...(n > 1 ? [] : [e.name.toLowerCase(), listName(e).toLowerCase()])];
-    const fill = ways.find((w) => this.s.find(w, this.list) === e) ?? byKeyword(this.s, this.list, e), out = fill ? { fill, n } : undefined;
+    const ways = [`${ORDINAL_WORDS[n] ?? (/^\d/.test(base) ? `${nth(n)} ` : `${n}.`)}${base}`, ...(n > 1 ? [] : [e.name.toLowerCase(), listName(e).toLowerCase()])];
+    const fill = ways.find((w) => (this.exactly(w) ?? this.s.find(w, this.list)) === e) ?? byKeyword(this.s, this.list, e), out = fill ? { fill, n } : undefined;
     this.known.set(e, out);
     return out;
   }
@@ -134,7 +154,7 @@ function byKeyword(s: AreaState, pool: Entity[], e: Entity): string | undefined 
 }
 
 /** The same state with its lists worked out once, and nothing marked as changed: for a pass that only looks. */
-function still(s: AreaState): AreaState {
+export function still(s: AreaState): AreaState {
   const out = Object.create(s) as AreaState, here = s.here(), held = new Map<string, Entity[]>(), inside = new Map<string, Entity[]>();
   const weights = new Map<string, number>(), counts = new Map<string, Map<string, number>>();
   const kept = (map: Map<string, Entity[]>, id: string, make: () => Entity[]) => { let list = map.get(id); if (!list) map.set(id, (list = make())); return [...list]; };
@@ -212,11 +232,12 @@ class View {
   private options(p: Pool, ok: (e: Entity) => boolean, label: (e: Entity) => string, more?: (e: Entity) => { join: string; then: string } | undefined): PickOption[] {
     const out: PickOption[] = [], had = new Set<string>();
     for (const e of p.list) {
-      const h = ok(e) && p.handle(e);
-      if (!h) continue;
+      if (!ok(e)) continue;
       // Ten rags are one choice; two coats may not be.
       const alike = e.kind === "item" && !e.weapon && !e.armor && !e.wearable && !e.container && !e.lamp && !e.radio && !e.trap ? `${stackKey(e)}|${e.loc.in ?? ""}` : undefined;
       if (alike && had.has(alike)) continue;
+      const h = p.handle(e);
+      if (!h) continue;
       if (alike) had.add(alike);
       const next = more?.(e);
       out.push({ label: label(e) + (h.n > 1 && !alike ? ` (#${h.n})` : ""), fill: next ? `${h.fill} ${next.join} ` : h.fill, ...(next ? { then: next.then } : {}) });

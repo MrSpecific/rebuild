@@ -120,6 +120,15 @@ objects go through `steady` (`src/worker/steady.ts`), which asks again after a p
 
 **Keeping it quick.** Nothing a player is waiting for should wait on another object. Commands run on a sign-in and name list a few seconds old, checked again behind them; the status goes out before other areas are told of a shot or an NPC walks off (`process`); a trip loads the next area before it's over (`warm`). Commands carry a number `n`, and a status gives back the last one done as `did`, so the page can tell its own answer from something else happening. The page puts lines in the order they happened: an answer that comes after other things goes below them.
 
+**A status must stay cheap.** It's worked out after every command, and one that takes seconds stops the whole place,
+including whoever is trying to connect to it. Lists work on `still(s)` and find names through an index (`Pool.exactly` in
+`suggest.ts`), never by calling `find` for each thing. With more than `HEAVY_PACK` things on them, what there is to pick
+from follows in its own `{type:"targets"}` message, at most every 0.4 s.
+
+**Coming back.** An aim that stood when the connection went is good for its full hold again on return (`holdAim`), and the
+page goes on showing it meanwhile. The page waits longer for each new try (6 s up to 24 s), says in the banner why it
+can't get in, and passes that on as `?trouble=` once it's back: it's logged, and kept as a `connection` event in that place.
+
 **Showing a press at once** (`public/instant.js`). An activity made of quick presses shouldn't wait for each answer.
 The server stays the judge; the page draws what's already certain and swaps in the server's word when it comes.
 - *Send what follows from a move, not only how things stand.* A fishing bite carries the table of what each move does

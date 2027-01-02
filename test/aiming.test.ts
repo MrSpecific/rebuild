@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aimOf, keepsAim } from "../src/engine/aiming";
+import { aimOf, holdAim, keepsAim } from "../src/engine/aiming";
 import { holderOf } from "../src/engine/grappling";
 import { npcTurn, readyIn } from "../src/engine/combat";
 import { HOUR, withConfig } from "../src/engine/config";
@@ -37,6 +37,18 @@ function setup(roll = 10) {
 }
 
 describe("aiming", () => {
+  it("is still there after losing the connection for longer than it would have held", () => {
+    const g = setup(); g.wield("glock_19", "ammo_9mm"); const f = g.foe();
+    g.run("aim at raider");
+    const went = g.real() + 20_000, back = went + 29_000;
+    expect(aimOf(g.s, g.a, back)).toBeUndefined();
+    holdAim(g.s, g.a, went, back);
+    expect(aimOf(g.s, g.a, back)?.target).toBe(f.id);
+    expect(strikeView(g.s, g.a, back).aim).toMatchObject({ ms: 0, holdMs: 30_000 });
+    // One that had lapsed before they went stays lapsed.
+    holdAim(g.s, g.a, back + 60_000, back + 61_000);
+    expect(aimOf(g.s, g.a, back + 61_000)).toBeUndefined();
+  });
   it("adds more the longer it's held, and is spent by the shot", () => {
     const g = setup(); g.wield("glock_19", "ammo_9mm"); const f = g.foe();
     g.run("aim at raider");

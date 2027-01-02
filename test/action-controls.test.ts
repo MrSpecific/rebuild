@@ -281,3 +281,21 @@ describe("the fight bar before the server answers", () => {
     c.arm(strike, [], 1600, 5); expect(c.steadiness(1600)).toBeUndefined();
   });
 });
+
+it("keeps an aim on screen through a drop, and takes a second press for impatience", () => {
+  const strike = { weapon: "glock_19", ways: [{ id: "shoot", label: "Shoot", cmd: "shoot {t}" }], recoverMs: 2000, aimMs: 1000 };
+  const view = { area: "yard", targets: [{ id: "a", name: "a raider", hostile: true, stance: "hostile" }], selected: "a", canAct: true, recent: [] };
+  const c = new ActionControls();
+  c.connection(true); c.arm(strike, [], 1000); c.update(view, 0, "", 1000);
+  expect(c.aim(1000)?.line).toBe("aim #a"); c.sent(5);
+  c.connection(false); c.connection(true);
+  // Back, and the server hasn't had it yet.
+  c.arm(strike, [], 3000, 4); c.update(view, 0, "", 3000, 4);
+  expect(c.steadiness(3000)).toBe(1);
+  expect(c.aim(3000)).toBeUndefined();
+  c.arm({ ...strike, aim: { target: "a", ms: 0, total: 1000, holdMs: 30000 } }, [], 4000, 5); c.update(view, 0, "", 4000, 5);
+  c.connection(false);
+  expect(c.steadiness(90000)).toBe(1);
+  c.connection(true); c.update(view, 0, "", 5000, 5);
+  expect(c.aim(5000)?.line).toBe("aim off");
+});

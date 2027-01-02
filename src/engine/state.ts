@@ -573,8 +573,10 @@ export function parseQuery(query: string): { nth: number; words: string[]; q: st
   // Preserve the exact name after a word ordinal, before noun synonyms change it
   // ("second leather jacket" must still match "leather", not only "hide").
   const ordinal = /^(\S+)\s+(.+)$/.exec(q);
-  if (ordinal && ORDINALS[ordinal[1]!]) {
-    nth = ORDINALS[ordinal[1]!]!;
+  // "11th 10mm pistol" too: "11.10mm pistol" would be a number.
+  const which = ordinal && (ORDINALS[ordinal[1]!] ?? Number(/^(\d+)(?:st|nd|rd|th)$/.exec(ordinal[1]!)?.[1] ?? 0));
+  if (which) {
+    nth = which;
     q = ordinal[2]!;
   }
   const raw = q;
