@@ -36,18 +36,19 @@ export class AdminData {
       last_disconnected = COALESCE(excluded.last_disconnected, last_disconnected)`, account, Number(connected), connected ? now : null, connected ? null : now);
     this.event(connected ? "connected" : "disconnected", account, null, `${account} ${connected ? "connected" : "disconnected"}.`);
   }
-  players(query = "", filter = "all", after = "") {
+  players(query = "", filter = "all", after = "", exact = false) {
     const search = `%${query.slice(0, 80).replace(/[\\%_]/g, "\\$&")}%`, now = Date.now();
-    const where = `WHERE (a.name LIKE ? ESCAPE '\\' OR a.display LIKE ? ESCAPE '\\')
-      AND (? != 'online' OR c.connected = 1) AND (? != 'banned' OR b.account IS NOT NULL)`;
+    const where = `WHERE ${exact ? "(a.name = ? OR a.name = ?)" : "(a.name LIKE ? ESCAPE '\\' OR a.display LIKE ? ESCAPE '\\')"}
+      AND (? != 'online' OR COALESCE(c.connected, l.online, 0) = 1) AND (? != 'banned' OR b.account IS NOT NULL)`;
+    const term = exact ? query : search;
     const joins = `FROM accounts a LEFT JOIN locations l ON l.name = a.name
       LEFT JOIN player_connections c ON c.account = a.name
       LEFT JOIN account_bans b ON b.account = a.name AND (b.until IS NULL OR b.until > ?)`;
     const rows = this.sql.exec<Record<string, SqlStorageValue>>(`SELECT a.name AS account, a.display, a.created, l.area, l.zone,
-      c.connected, c.last_connected, c.last_disconnected, l.updated,
+      COALESCE(c.connected, l.online, 0) AS connected, c.last_connected, c.last_disconnected, l.updated,
       b.reason, b.moderator, b.created AS banned_at, b.until ${joins} ${where} AND a.name > ? ORDER BY a.name LIMIT 101`,
-      now, search, search, filter, filter, after.slice(0, 100)).toArray();
-    const total = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n ${joins} ${where}`, now, search, search, filter, filter).one().n;
+      now, term, term, filter, filter, after.slice(0, 100)).toArray();
+    const total = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n ${joins} ${where}`, now, term, term, filter, filter).one().n;
     const players: AdminPlayer[] = rows.slice(0, 100).map(r => ({
       account: String(r.account), display: String(r.display), created: Number(r.created), area: r.area as string | null, zone: r.zone as string | null,
       online: r.connected === 1, lastConnected: r.last_connected as number | null, lastDisconnected: r.last_disconnected as number | null,
@@ -55,12 +56,12 @@ export class AdminData {
       ban: r.reason === null ? null : { account: String(r.account), reason: String(r.reason), by: String(r.moderator), created: Number(r.banned_at), until: r.until as number | null },
     }));
     const counts = this.sql.exec<{ total: number; online: number; banned: number }>(`SELECT COUNT(*) AS total,
-      COALESCE(SUM(c.connected = 1), 0) AS online, COUNT(b.account) AS banned ${joins}`, now).one();
+      COALESCE(SUM(COALESCE(c.connected, l.online, 0) = 1), 0) AS online, COUNT(b.account) AS banned ${joins}`, now).one();
     return { players, total, counts, next: rows.length > 100 ? players.at(-1)!.account : null };
   }
   player(account: string): AdminPlayer | undefined {
     // Account keys are normalized and immutable. The list also searches display names; require an exact key here.
-    return this.players(account).players.find(p => p.account === account);
+    return this.players(account, "all", "", true).players[0];
   }
   feed(after: number, account = "") {
     after = adminCursor(after);

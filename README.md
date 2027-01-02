@@ -629,10 +629,15 @@ advance time, reset an area), create a file called `.dev.vars` in the repo
 ADMINS=Will
 ```
 
-Use your character's name (several names can be comma-separated), then restart
+Use your immutable account name (several names can be comma-separated), then restart
 `npm run dev` and reload. An **Admin** section appears under the map, and the
-`@` commands work in the terminal (`@help`). Leave `ADMINS` empty for any deployed
-game.
+`@` commands work in the terminal (`@help`). Only list trusted accounts; this
+allowlist also controls the standalone **`/admin/`** dashboard. Deployed access
+is configured by the `ADMINS` binding in `cloudflare.config.ts`.
+
+The separate dashboard lists players, connection times, character details and
+inventory, a periodically refreshed activity feed, and temporary or permanent
+account bans. See [Administration](docs/ADMIN.md) for access and behavior.
 
 ## Living in the world
 

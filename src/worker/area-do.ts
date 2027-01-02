@@ -39,7 +39,7 @@ import { NullGameMaster, gmContext, type GameMaster } from "../engine/gm";
 import { creditStory, dressed, regretStory } from "../engine/story";
 import { gmCost } from "../engine/gm-prompt";
 import { ClaudeGameMaster } from "./gm-claude";
-import { t } from "../engine/markup";
+import { t, plain } from "../engine/markup";
 import { autoOn, autoView, autoWait } from "../engine/auto-travel";
 import { isLongTrip, ownTrip, tripOf, onJourney, type Trip } from "../engine/trips";
 import { restOf, discoveredJourney, journeySceneDescription } from "../engine/journeys";
@@ -510,7 +510,7 @@ export class AreaDO extends DurableObject<Env> {
     const rows = this.sql.exec<AdminEvent & Record<string, SqlStorageValue>>(`SELECT seq AS id, recorded_at AS at, type, actor, target, text FROM events
       WHERE seq > ? AND (? = '' OR actor = ? OR target = ?) AND (actor LIKE 'p:%' OR target LIKE 'p:%')
       ORDER BY seq ${after ? "ASC" : "DESC"} LIMIT 26`, after, actor, actor, actor).toArray();
-    const events = rows.slice(0, 25);
+    const events = rows.slice(0, 25).map(e => ({ ...e, text: plain(e.text) }));
     if (!after) events.reverse();
     return { events, cursor: events.at(-1)?.id ?? after, more: !!after && rows.length > 25 };
   }
@@ -1162,7 +1162,15 @@ export class AreaDO extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server, [name]);
     const token = req.headers.get("X-Session") || undefined;
     server.serializeAttachment({ name, token, ahead: query.has("ahead") || undefined, page, attempt: page ? attempt : undefined } satisfies Attachment);
-    this.signedIn.set(server, Date.now()); // the World has just looked at it
+    // Loading an area can take time. Register first so a concurrent ban can close this
+    // socket, then recheck access before sending gameplay or scheduling any actions.
+    try {
+      if (!await this.checkSignIn(server, { name, token }) || this.revokedSockets.has(server)) return new Response(null, { status: 101, webSocket: client });
+    } catch {
+      this.revokedSockets.add(server);
+      server.close(1011, "Could not verify your session. Please reconnect.");
+      return new Response(null, { status: 101, webSocket: client });
+    }
 
     let out: Outcome;
     if (back) {

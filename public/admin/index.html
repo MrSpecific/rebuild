@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Rebuild · Administration</title>
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script type="module" src="/admin/admin.js"></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="/admin/">REBUILD <span>Administration</span></a><nav><a href="/">Open game ↗</a><span id="viewer"></span><button id="logout" hidden>Sign out</button></nav></header>
+  <main>
+    <section id="gate" class="card gate" aria-labelledby="gateTitle">
+      <p class="eyebrow">WORLD OPERATIONS</p><h1 id="gateTitle">Administrator sign-in</h1>
+      <p>Use your existing game account. Access is limited to the server’s admin allowlist.</p>
+      <form id="login"><label>Account name<input name="name" autocomplete="username" required maxlength="100"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="4096"></label><button class="primary" type="submit">Sign in</button></form>
+      <p id="loginError" role="alert"></p>
+    </section>
+    <div id="dashboard" hidden>
+      <div class="intro"><div><p class="eyebrow">WORLD OPERATIONS</p><h1>Players & activity</h1><p>Keep an eye on the world. Step in when needed.</p></div><span id="updated" class="muted"></span></div>
+      <p id="notice" role="status"></p>
+      <div class="metrics"><div class="card"><span>Total players</span><strong id="total">—</strong></div><div class="card"><span>Online</span><strong id="online">—</strong></div><div class="card"><span>Active bans</span><strong id="banned">—</strong></div></div>
+      <div class="workspace">
+        <section class="card players" aria-labelledby="playersTitle"><div class="section-head"><h2 id="playersTitle">Player directory</h2><button id="refreshPlayers">Refresh</button></div>
+          <div class="filters"><label class="search">Search players<input id="search" type="search" placeholder="Name or account…" maxlength="80"></label><label>Status<select id="filter"><option value="all">Everyone</option><option value="online">Online</option><option value="banned">Banned</option></select></label></div>
+          <div class="table-scroll"><table><thead><tr><th>Player</th><th>Status</th><th>Location</th><th>Last connection</th></tr></thead><tbody id="players"></tbody></table></div>
+          <div class="pager"><span id="playerCount" class="muted"></span><button id="previous" disabled>Previous</button><button id="next" disabled>Next</button></div>
+        </section>
+        <section id="detail" class="card detail" aria-label="Player details"><h2>Player details</h2><p class="empty">Select a player to inspect their character, equipment, and access status.</p></section>
+      </div>
+      <section class="card activity" aria-labelledby="activityTitle"><div class="section-head"><div><h2 id="activityTitle">Live activity</h2><p class="muted">Connections, moderation, and recorded gameplay events. Refreshes every 5 seconds.</p></div><div class="feed-controls"><label class="sr-only" for="feedScope">Activity scope</label><select id="feedScope"><option value="all">Active areas</option><option value="player" disabled>Selected player</option></select><button id="pause" aria-pressed="false">Pause feed</button></div></div>
+        <p id="feedStatus" class="muted" role="status"></p><ol id="feed" aria-label="Recent activity"></ol>
+      </section>
+    </div>
+  </main>
+  <dialog id="review" aria-labelledby="reviewTitle"><form method="dialog"><h2 id="reviewTitle">Review access change</h2><p id="reviewSummary"></p><blockquote id="reviewReason"></blockquote><p id="reviewError" role="alert"></p><div class="dialog-actions"><button id="cancelReview" value="cancel">Cancel</button><button class="danger" id="confirm" type="button">Confirm</button></div></form></dialog>
+</body>
+</html>

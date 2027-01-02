@@ -36,7 +36,7 @@ export default defineConfig({
       // Optional JSON overrides for src/engine/config.ts, e.g. "{\"time\":{\"scale\":8}}".
       CONFIG_JSON: bindings.text(""),
       // Comma-separated account names with admin powers (@ commands and the admin panel).
-      // Keep this empty for any deployed game; for local testing set it in .dev.vars instead.
+      // Trusted immutable account names only; local testing can override this in .dev.vars.
       ADMINS: bindings.text("MrSpecific"),
     },
   },

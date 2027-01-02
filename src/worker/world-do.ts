@@ -501,12 +501,14 @@ export class WorldDO extends DurableObject<Env> {
         this.sql.exec("DELETE FROM sessions WHERE name = ?", account);
         // Legacy sockets without session tokens must not become valid again after a ban expires.
         this.sql.exec("INSERT INTO account_security VALUES (?, ?) ON CONFLICT(account) DO UPDATE SET reset_at = excluded.reset_at", account, Date.now());
-        this.sql.exec("UPDATE player_connections SET connected = 0, last_disconnected = ? WHERE account = ?", Date.now(), account);
+        this.sql.exec("UPDATE player_connections SET connected = 0, last_disconnected = CASE WHEN connected = 1 THEN ? ELSE last_disconnected END WHERE account = ?", Date.now(), account);
+        this.sql.exec("UPDATE locations SET online = 0 WHERE name = ?", account);
       }
       this.administration.event(revoke ? "unban" : "ban", moderator, account,
         `${moderator} ${revoke ? "lifted the ban for" : "banned"} ${this.displayName(account)}${revoke ? "" : until ? ` until ${new Date(until).toISOString()}` : " permanently"}: ${reason}`);
     });
     let disconnectPending = false;
+    if (!revoke) this.showFriends(this.knownBy(account));
     const location = this.loc(account);
     if (!revoke && location) {
       try { await areaStub(this.env, location.area).disconnectAccount(account, "Account access suspended. Please sign in for details."); }
@@ -528,13 +530,15 @@ export class WorldDO extends DurableObject<Env> {
     await Promise.all(locations.slice(0, 16).map(async ({ area }) => {
       try {
         const batch = await areaStub(this.env, area).adminEvents(adminCursor(cursors[`area:${area}`]), account);
+        delete cursor[`area:${area}`];
         cursor[`area:${area}`] = batch.cursor;
         more ||= batch.more;
-        events.push(...batch.events.map(e => ({ ...e, area, place: getArea(area)?.name ?? area, key: `${area}:${e.id}` })));
+        events.push(...batch.events.map(e => ({ ...e, area, place: getArea(area)?.name ?? area, key: `area:${area}:${e.id}` })));
       } catch { unavailable.push(area); }
     }));
     this.requireAdmin(token);
-    return { events: events.sort((a, b) => (a.at ?? 0) - (b.at ?? 0) || a.key.localeCompare(b.key)), cursor, more, unavailable, limited: locations.length > 16 };
+    const next = Object.fromEntries([["world", global.cursor], ...Object.entries(cursor).filter(([key]) => key !== "world").slice(-63)]);
+    return { events: events.sort((a, b) => (a.at ?? 0) - (b.at ?? 0) || a.key.localeCompare(b.key)), cursor: next, more, unavailable, limited: locations.length > 16 };
   }
 
   /** Somewhere new to navigate to, or nowhere: whoever may know where they are is told. */
